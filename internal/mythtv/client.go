@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -148,6 +149,7 @@ func (c *Client) GetRaw(ctx context.Context, path string, q url.Values) ([]byte,
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	slog.Debug("mythtv request", "method", req.Method, "path", path, "query", u.RawQuery)
 
 	resp, err := c.http.Do(req)
 	if err != nil {

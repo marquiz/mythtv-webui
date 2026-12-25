@@ -62,6 +62,8 @@ func capture(ctx context.Context, cfg config, args []string) error {
 	if *out == "" {
 		return errors.New("capture: -out is required")
 	}
+	// Log every MythTV request, to show that only GETs are sent.
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	client, err := mythtv.NewClient(cfg.backendURL, *timeout)
 	if err != nil {
 		return err
