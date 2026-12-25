@@ -1,0 +1,40 @@
+# mythtv-webui
+
+A small web UI for browsing the MythTV v36 program guide and its recording
+status, made for phones first. It is a Go server (`cmd/mythtv-guide`) that
+embeds a Svelte SPA (`web/`) and talks to the MythTV Services API itself; the
+browser never contacts MythTV. It is read-only.
+
+## Development
+
+Needs Go 1.26+ and Node 26+.
+
+| Command | What it does |
+|---|---|
+| `make dev` | Runs the server against `BACKEND_URL` (default `http://localhost:6544`, read-only) on `localhost:8080`, and the Vite dev server on port 5173 (also on the LAN, for phones) with `/api` proxied to the server. Open http://localhost:5173. |
+| `make test` | Go tests (`go test -race ./...`) and Vitest unit tests. |
+| `make build` | Builds the SPA and `bin/mythtv-guide` with the SPA embedded. |
+| `make image` | Builds the container image `ghcr.io/marquiz/mythtv-guide:dev`. |
+| `make check` | Everything CI checks: gofmt, vet, Go tests, Svelte type check, Vitest, SPA build, generated types up to date. |
+| `make generate` | Regenerates `web/src/lib/api.gen.ts` from the Go app types in `internal/guide/types.go`. |
+
+## Configuration
+
+The server reads its configuration from the environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKEND_URL` | `http://localhost:6544` | MythTV backend |
+| `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
+| `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
+| `REPLAY_SHIFT` | `true` | Shift replayed days so the first full day is today |
+| `WRITES_ENABLED` | `false` | Not implemented yet; the server stays read-only |
+| `REFRESH_INTERVAL` | `5m` | How often the guide data is reloaded |
+| `BACKEND_TIMEOUT` | `8s` | Timeout of each MythTV call |
+| `NATIVE_UI_URL` | | Public URL of MythTV's own web app |
+| `LISTEN_ADDR` | `:8080` | Listen address |
+| `TZ` | system | Time zone for local days |
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
