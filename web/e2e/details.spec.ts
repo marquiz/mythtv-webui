@@ -38,7 +38,7 @@ test.describe('phone', () => {
 
     await page.locator('[data-testid="current"]').nth(8).tap()
     await expect(page.getByTestId('details')).toBeVisible()
-    await page.getByRole('button', { name: 'Close' }).tap()
+    await page.getByRole('button', { name: 'Close', exact: true }).tap()
     await expect(page.getByTestId('details')).toHaveCount(0)
     expect(page.url()).toBe(before.url)
     expect(await list.evaluate((el) => el.scrollTop)).toBe(before.top)
@@ -115,7 +115,7 @@ test('reloading with details open keeps them open', async ({ page }) => {
   await page.goto(`/#/guide?t=2026-12-25T18:05&p=${recording}`)
   await loaded(page)
   await expect(page.getByTestId('details')).toContainText('Snow Queen')
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('details')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/guide\?t=2026-12-25T18:05(&ch=\d+)?$/)
 })

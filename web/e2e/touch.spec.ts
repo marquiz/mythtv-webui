@@ -1,0 +1,106 @@
+// Touch-first rules: every interactive element is at least 44 x 44 px, or
+// has a hit area that large, and nothing depends on hover.
+import { expect, loaded, test } from './fixtures'
+import type { Page } from '@playwright/test'
+
+const widths = [
+  { width: 360, height: 780 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+]
+
+/** Returns the interactive elements in view that are smaller than 44 x 44. */
+async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const MIN = 44
+    const selector = 'button, a[href], input, select, textarea, [role="slider"], [tabindex]:not([tabindex="-1"])'
+    const out: string[] = []
+    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+      const r = el.getBoundingClientRect()
+      const inView = r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
+      if (!inView || r.width === 0 || r.height === 0) continue
+      // A control inside a label is hit through the whole label.
+      const label = el.closest('label')
+      let w = r.width
+      let h = r.height
+      if (label) {
+        const lr = label.getBoundingClientRect()
+        w = Math.max(w, lr.width)
+        h = Math.max(h, lr.height)
+      }
+      // Short grid cells extend their hit area with ::after.
+      const after = getComputedStyle(el, '::after')
+      if (after.content !== 'none' && after.position === 'absolute') {
+        w = Math.max(w, parseFloat(after.width) || 0)
+      }
+      if (w < MIN - 0.5 || h < MIN - 0.5) {
+        const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)
+        out.push(`${el.tagName.toLowerCase()}.${el.className} "${name}" ${w.toFixed(0)}x${h.toFixed(0)}`)
+      }
+    }
+    return out
+  })
+}
+
+/** Returns CSS rules that use :hover, which would hide something from touch. */
+async function hoverRules(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = []
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) out.push(rule.selectorText)
+        if ('cssRules' in rule && rule.cssRules) walk(rule.cssRules as CSSRuleList)
+      }
+    }
+    for (const sheet of document.styleSheets) walk(sheet.cssRules)
+    return out
+  })
+}
+
+for (const viewport of widths) {
+  test(`touch targets and no hover at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    await loaded(page)
+    expect(await smallTargets(page), 'guide').toEqual([])
+    expect(await hoverRules(page)).toEqual([])
+
+    // Details open.
+    const target = viewport.width < 600 ? '[data-testid="current"]' : '[data-testid="cells"] .cell:not(.short)'
+    await page.locator(target).first().click()
+    await expect(page.getByTestId('details')).toContainText('Scheduling disabled')
+    expect(await smallTargets(page), 'details').toEqual([])
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+    // The channel's day and settings.
+    await page.goto('/#/channel?ch=1001')
+    await expect(page.getByTestId('channel-day')).toBeVisible()
+    expect(await smallTargets(page), 'channel day').toEqual([])
+    await page.goto('/#/settings')
+    await expect(page.getByTestId('settings')).toBeVisible()
+    expect(await smallTargets(page), 'settings').toEqual([])
+  })
+}
+
+test('short-programme chooser options are big enough', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  await loaded(page)
+  await page.locator('[data-programme="1005@2026-12-25T15:55:00Z"]').click()
+  await expect(page.getByRole('dialog', { name: 'Choose a programme' })).toBeVisible()
+  expect(await smallTargets(page)).toEqual([])
+})
+
+test('the audit catches a small target', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/')
+  await loaded(page)
+  await page.evaluate(() => {
+    const b = document.createElement('button')
+    b.textContent = 'tiny'
+    b.style.cssText = 'position:fixed;top:300px;left:10px;min-width:0;min-height:0;width:20px;height:20px;padding:0'
+    document.body.append(b)
+  })
+  expect(await smallTargets(page)).toEqual([expect.stringContaining('"tiny" 20x20')])
+})
