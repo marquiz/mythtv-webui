@@ -1,0 +1,57 @@
+{
+ "ProgramGuide": {
+  "Channels": [
+   {
+    "CallSign": "DST",
+    "ChanId": 1,
+    "ChanNum": "1",
+    "ChannelName": "DST test",
+    "Programs": [
+     {
+      "Description": "00:00 EEST-02:00 EEST Helsinki time.",
+      "EndTime": "2026-10-24T23:00:00Z",
+      "StartTime": "2026-10-24T21:00:00Z",
+      "Title": "Night Movie"
+     },
+     {
+      "Description": "02:00 EEST-03:00 EEST Helsinki time.",
+      "EndTime": "2026-10-25T00:00:00Z",
+      "StartTime": "2026-10-24T23:00:00Z",
+      "Title": "Before the Clocks Change"
+     },
+     {
+      "Description": "03:00 EEST-03:00 EET Helsinki time.",
+      "EndTime": "2026-10-25T01:00:00Z",
+      "StartTime": "2026-10-25T00:00:00Z",
+      "Title": "Third Hour, Summer Time"
+     },
+     {
+      "Description": "03:00 EET-04:00 EET Helsinki time.",
+      "EndTime": "2026-10-25T02:00:00Z",
+      "StartTime": "2026-10-25T01:00:00Z",
+      "Title": "Third Hour, Winter Time"
+     },
+     {
+      "Description": "04:00 EET-08:00 EET Helsinki time.",
+      "EndTime": "2026-10-25T06:00:00Z",
+      "StartTime": "2026-10-25T02:00:00Z",
+      "Title": "Morning"
+     },
+     {
+      "Description": "08:00 EET-18:00 EET Helsinki time.",
+      "EndTime": "2026-10-25T16:00:00Z",
+      "StartTime": "2026-10-25T06:00:00Z",
+      "Title": "Day"
+     },
+     {
+      "Description": "18:00 EET-00:00 EET Helsinki time.",
+      "EndTime": "2026-10-25T22:00:00Z",
+      "StartTime": "2026-10-25T16:00:00Z",
+      "Title": "Evening"
+     }
+    ],
+    "Visible": true
+   }
+  ]
+ }
+}

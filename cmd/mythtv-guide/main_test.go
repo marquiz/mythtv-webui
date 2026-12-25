@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/marquiz/mythtv-webui/internal/guide"
+	"github.com/marquiz/mythtv-webui/internal/mythtv"
 )
 
 func TestReplayIsReadOnly(t *testing.T) {
@@ -56,5 +57,43 @@ func TestReplayIsReadOnly(t *testing.T) {
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("POST %s: got %d, want 403", path, resp.StatusCode)
 		}
+	}
+}
+
+func TestFixtureSetsLoad(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Helsinki")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range []string{"synthetic", "dst-end"} {
+		r, err := mythtv.NewReplay(filepath.Join("../../fixtures", set), loc, false, time.Now())
+		if err != nil {
+			t.Errorf("%s: %v", set, err)
+			continue
+		}
+		chans, _ := r.ProgramGuide(context.Background(), time.Time{}, time.Date(3000, 1, 1, 0, 0, 0, 0, time.UTC))
+		n := 0
+		for _, c := range chans {
+			n += len(c.Programs)
+		}
+		if n == 0 {
+			t.Errorf("%s: no programmes", set)
+		}
+	}
+
+	// The synthetic set has each special status.
+	r, err := mythtv.NewReplay("../../fixtures/synthetic", loc, false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, _ := r.UpcomingList(context.Background())
+	want := map[mythtv.RecStatus]bool{mythtv.StatusConflict: true, mythtv.StatusDontRecord: true}
+	types := map[mythtv.RecType]bool{}
+	for _, p := range up {
+		delete(want, p.Recording.Status)
+		types[p.Recording.RecType] = true
+	}
+	if len(want) != 0 || !types[mythtv.RecTypeWeekly] || !types[mythtv.RecTypeAll] {
+		t.Errorf("synthetic upcoming list lacks statuses %v or rule types (has %v)", want, types)
 	}
 }

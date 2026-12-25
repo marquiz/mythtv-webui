@@ -1,0 +1,149 @@
+{
+ "ProgramList": {
+  "Count": 5,
+  "Programs": [
+   {
+    "CatType": "",
+    "Category": "Movie",
+    "Channel": {
+     "CallSign": "Aurora Two",
+     "ChanId": 1002,
+     "ChanNum": "2",
+     "ChannelName": "Aurora Two",
+     "Visible": true
+    },
+    "Description": "Three short stories of a snowy night.",
+    "EndTime": "2026-12-26T17:30:00Z",
+    "Episode": 0,
+    "Recording": {
+     "EndTs": "2026-12-26T17:30:00Z",
+     "RecType": 1,
+     "RecordId": 9001,
+     "StartTs": "2026-12-26T16:00:00Z",
+     "Status": -1,
+     "StatusName": "Will Record"
+    },
+    "Repeat": false,
+    "Season": 0,
+    "StartTime": "2026-12-26T16:00:00Z",
+    "SubTitle": "",
+    "Title": "Winter Tales (S)",
+    "TotalEpisodes": 0
+   },
+   {
+    "CatType": "",
+    "Category": "Movie",
+    "Channel": {
+     "CallSign": "Harbour TV",
+     "ChanId": 1004,
+     "ChanNum": "4",
+     "ChannelName": "Harbour TV",
+     "Visible": true
+    },
+    "Description": "A family comedy. One tuner, two recordings: this one conflicts.",
+    "EndTime": "2026-12-26T18:45:00Z",
+    "Episode": 0,
+    "Recording": {
+     "EndTs": "2026-12-26T18:45:00Z",
+     "RecType": 1,
+     "RecordId": 9002,
+     "StartTs": "2026-12-26T17:00:00Z",
+     "Status": 7,
+     "StatusName": "Conflicting"
+    },
+    "Repeat": false,
+    "Season": 0,
+    "StartTime": "2026-12-26T17:00:00Z",
+    "SubTitle": "",
+    "Title": "Home for the Holidays (12)",
+    "TotalEpisodes": 0
+   },
+   {
+    "CatType": "",
+    "Category": "Series",
+    "Channel": {
+     "CallSign": "Channel Three",
+     "ChanId": 1003,
+     "ChanNum": "3",
+     "ChannelName": "Channel Three",
+     "Visible": true
+    },
+    "Description": "Masked singers take the stage.",
+    "EndTime": "2026-12-26T18:40:00Z",
+    "Episode": 11,
+    "Recording": {
+     "EndTs": "2026-12-26T18:40:00Z",
+     "RecType": 4,
+     "RecordId": 9003,
+     "StartTs": "2026-12-26T17:40:00Z",
+     "Status": -1,
+     "StatusName": "Will Record"
+    },
+    "Repeat": false,
+    "Season": 4,
+    "StartTime": "2026-12-26T17:40:00Z",
+    "SubTitle": "",
+    "Title": "Sing Along",
+    "TotalEpisodes": 0
+   },
+   {
+    "CatType": "",
+    "Category": "Series",
+    "Channel": {
+     "CallSign": "Aurora One",
+     "ChanId": 1001,
+     "ChanNum": "1",
+     "ChannelName": "Aurora One",
+     "Visible": true
+    },
+    "Description": "A storm cuts the island off from the mainland.",
+    "EndTime": "2026-12-26T18:30:00Z",
+    "Episode": 5,
+    "Recording": {
+     "EndTs": "2026-12-26T18:30:00Z",
+     "RecType": 8,
+     "RecordId": 9005,
+     "StartTs": "2026-12-26T17:45:00Z",
+     "Status": 1,
+     "StatusName": "Don't Record"
+    },
+    "Repeat": false,
+    "Season": 2,
+    "StartTime": "2026-12-26T17:45:00Z",
+    "SubTitle": "The Tide Turns",
+    "Title": "Granite Bay (12)",
+    "TotalEpisodes": 8
+   },
+   {
+    "CatType": "",
+    "Category": "News",
+    "Channel": {
+     "CallSign": "Aurora One",
+     "ChanId": 1001,
+     "ChanNum": "1",
+     "ChannelName": "Aurora One",
+     "Visible": true
+    },
+    "Description": "The latest news.",
+    "EndTime": "2026-12-26T18:45:00Z",
+    "Episode": 0,
+    "Recording": {
+     "EndTs": "2026-12-26T18:45:00Z",
+     "RecType": 5,
+     "RecordId": 9006,
+     "StartTs": "2026-12-26T18:30:00Z",
+     "Status": -1,
+     "StatusName": "Will Record"
+    },
+    "Repeat": false,
+    "Season": 0,
+    "StartTime": "2026-12-26T18:30:00Z",
+    "SubTitle": "",
+    "Title": "Late News",
+    "TotalEpisodes": 0
+   }
+  ],
+  "StartIndex": 0,
+  "TotalAvailable": 5
+ }
+}
