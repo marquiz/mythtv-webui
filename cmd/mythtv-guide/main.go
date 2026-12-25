@@ -2,12 +2,14 @@
 //
 // Usage:
 //
-//	mythtv-guide            serve the UI (configured from the environment)
+//	mythtv-guide                     serve the UI (configured from the environment)
+//	mythtv-guide capture -out DIR    save fixtures for replay from BACKEND_URL
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -38,24 +40,58 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "capture" {
+		return capture(ctx, cfg, args[1:])
+	}
+	if len(args) > 0 {
+		return fmt.Errorf("unknown command %q", args[0])
+	}
 	return serve(ctx, cfg)
 }
 
-func serve(ctx context.Context, cfg config) error {
-	if cfg.writesEnabled {
-		slog.Warn("WRITES_ENABLED is set, but writes are not implemented yet; staying read-only")
+// capture saves fixtures for replay mode from the live backend.
+func capture(ctx context.Context, cfg config, args []string) error {
+	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
+	out := fs.String("out", "", "directory to save the fixtures in")
+	timeout := fs.Duration("timeout", 60*time.Second, "timeout of each MythTV call")
+	if err := fs.Parse(args); err != nil {
+		return err
 	}
+	if *out == "" {
+		return errors.New("capture: -out is required")
+	}
+	client, err := mythtv.NewClient(cfg.backendURL, *timeout)
+	if err != nil {
+		return err
+	}
+	return mythtv.Capture(ctx, client, *out, time.Local, time.Now())
+}
 
+// newApp creates the server and the snapshot it serves; run the snapshot
+// with snap.Run.
+func newApp(cfg config, now time.Time) (*server.Server, *guide.Snapshot, error) {
 	var reader mythtv.Reader
 	switch cfg.mode {
 	case "live":
 		client, err := mythtv.NewClient(cfg.backendURL, cfg.backendTimeout)
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
 		reader = client
-	default:
-		return fmt.Errorf("MODE=%s is not supported yet", cfg.mode)
+	case "replay":
+		replay, err := mythtv.NewReplay(cfg.fixturesDir, time.Local, cfg.replayShift, now)
+		if err != nil {
+			return nil, nil, err
+		}
+		slog.Info("replaying fixtures", "dir", cfg.fixturesDir, "shift", cfg.replayShift, "data", replay.String())
+		reader = replay
+	}
+
+	// Writes are not implemented yet, and are never allowed in replay mode.
+	if cfg.writesEnabled {
+		slog.Warn("WRITES_ENABLED is set, but writes are not implemented yet; staying read-only")
 	}
 
 	snap := guide.NewSnapshot(reader, guide.SnapshotConfig{
@@ -63,10 +99,17 @@ func serve(ctx context.Context, cfg config) error {
 		ScheduleInterval: time.Minute,
 		Retry:            30 * time.Second,
 	})
-	go snap.Run(ctx)
-
 	srv := server.New(server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap})
 	srv.Handle("/", server.SPAHandler(web.SPA()))
+	return srv, snap, nil
+}
+
+func serve(ctx context.Context, cfg config) error {
+	srv, snap, err := newApp(cfg, time.Now())
+	if err != nil {
+		return err
+	}
+	go snap.Run(ctx)
 
 	httpSrv := &http.Server{
 		Addr:              cfg.listenAddr,
