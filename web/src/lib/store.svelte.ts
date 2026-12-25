@@ -5,6 +5,7 @@ import { ApiError, getDetails, getGuide, getMode } from './api'
 import type { Details, Mode } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
 import { GuideLoader } from './loader'
+import { dayKey } from './time'
 
 export class Store {
   data = new GuideData()
@@ -14,6 +15,8 @@ export class Store {
   mode = $state<Mode | null>(null)
   /** Error of the first load, shown as a full-page error. */
   loadError = $state<ApiError | null>(null)
+  /** Error of the last refresh; the last data stays visible. */
+  refreshError = $state<unknown | null>(null)
   private details = new Map<string, Details>()
 
   constructor() {
@@ -34,6 +37,12 @@ export class Store {
   /** Loads the day containing t and its neighbours, if not loaded yet. */
   ensureDay(viewDay: Date) {
     this.loader.loadAll(viewDay, new Date()).catch(() => {})
+  }
+
+  /** Reloads the day in view. */
+  async refresh(viewDay: Date) {
+    await this.loader.loadDay(dayKey(viewDay), true)
+    this.clearDetails()
   }
 
   /** Returns a programme's details, fetched once when first opened. */
