@@ -38,3 +38,31 @@ jobs:
         run: make web-test
       - name: SPA build
         run: make web
+
+  e2e:
+    runs-on: ubuntu-latest
+    # The image has the browsers and their system libraries; keep its
+    # version equal to @playwright/test in web/package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --ipc=host
+    steps:
+      - name: Install make
+        run: apt-get update && apt-get install -y --no-install-recommends make
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Playwright against the server in replay mode
+        run: make e2e
+        env:
+          HOME: /root
+      - name: Upload traces and report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright
+          path: |
+            web/test-results
+            web/playwright-report
+          retention-days: 7

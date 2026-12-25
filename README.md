@@ -15,7 +15,9 @@ Needs Go 1.26+ and Node 26+.
 | `make test` | Go tests (`go test -race ./...`) and Vitest unit tests. |
 | `make build` | Builds the SPA and `bin/mythtv-guide` with the SPA embedded. |
 | `make image` | Builds the container image `ghcr.io/marquiz/mythtv-guide:dev`. |
-| `make check` | Everything CI checks: gofmt, vet, Go tests, Svelte type check, Vitest, SPA build, generated types up to date. |
+| `make check` | gofmt, vet, Go tests, Svelte type check, Vitest, SPA build, generated types up to date. |
+| `make e2e` | Playwright tests (Chromium and WebKit) against the server in replay mode with `fixtures/synthetic` and a fixed clock. Needs the browsers' system libraries (`npx playwright install --with-deps`). |
+| `make e2e-docker` | The same in the Playwright container image, with no browser setup on the host. Pass Playwright arguments in `E2E_ARGS`, e.g. `E2E_ARGS="grid --project=chromium"`. |
 | `make generate` | Regenerates `web/src/lib/api.gen.ts` from the Go app types in `internal/guide/types.go`. |
 
 ## Configuration
