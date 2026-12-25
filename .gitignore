@@ -1,1 +1,8 @@
 /bin/
+
+# Captures of real guide data stay local.
+/fixtures/*
+!/fixtures/README.md
+!/fixtures/gen/
+!/fixtures/synthetic/
+!/fixtures/dst-end/
