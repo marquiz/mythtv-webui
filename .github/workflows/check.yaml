@@ -1,0 +1,40 @@
+# Checks for pull requests and main. Needs no MythTV backend.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: gofmt, go vet, go test -race
+        run: make go-check
+      - name: Generated TypeScript types are up to date
+        run: make generate-check
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Svelte type check
+        run: make web-check
+      - name: Vitest
+        run: make web-test
+      - name: SPA build
+        run: make web
