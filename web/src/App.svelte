@@ -7,6 +7,7 @@
   import Grid from './components/Grid.svelte'
   import Details from './components/Details.svelte'
   import ChannelDay from './components/ChannelDay.svelte'
+  import Settings from './components/Settings.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -177,8 +178,11 @@
       />
     {:else if route.view === 'upcoming'}
       <p class="placeholder">Upcoming recordings are not available yet.</p>
-    {:else}
-      <p class="placeholder">{route.view}</p>
+    {:else if route.view === 'settings'}
+      <Settings
+        channels={store.version >= 0 ? store.data.channels : []}
+        onBack={() => router.go({ view: 'guide' })}
+      />
     {/if}
     </div>
 
