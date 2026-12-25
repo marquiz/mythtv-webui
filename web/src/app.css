@@ -1,8 +1,93 @@
 :root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.4;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.35;
+  color-scheme: light dark;
+
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #5f6368;
+  --line: #dcdfe3;
+  --surface: #f3f4f6;
+  --surface-strong: #e5e7eb;
+  --accent: #1a73e8;
+  --accent-fg: #ffffff;
+  --now: #d93025;
+  --record: #c5221f;
+  --conflict: #b06000;
+  --skipped: #5f6368;
+  --stale-bg: #fef7e0;
+  --stale-fg: #5f4300;
+  --shadow: 0 2px 12px rgb(0 0 0 / 0.18);
+
+  /* Touch targets are at least this big. */
+  --tap: 44px;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181a;
+    --fg: #e8eaed;
+    --muted: #a0a4a8;
+    --line: #34373b;
+    --surface: #222427;
+    --surface-strong: #2e3135;
+    --accent: #8ab4f8;
+    --accent-fg: #0b1a33;
+    --now: #f28b82;
+    --record: #f28b82;
+    --conflict: #fdd663;
+    --skipped: #a0a4a8;
+    --stale-bg: #3c2f00;
+    --stale-fg: #fde293;
+    --shadow: 0 2px 12px rgb(0 0 0 / 0.6);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 0 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
