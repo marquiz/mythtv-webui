@@ -1,0 +1,11 @@
+# TypeScript types for the SPA, generated from the app types (make generate).
+packages:
+  - path: github.com/marquiz/mythtv-webui/internal/guide
+    output_path: web/src/lib/api.gen.ts
+    include_files:
+      - types.go
+    enum_style: union
+    type_mappings:
+      time.Time: string
+    frontmatter: |
+      // Times are ISO-8601 UTC strings.

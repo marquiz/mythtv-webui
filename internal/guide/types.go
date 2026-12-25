@@ -57,7 +57,7 @@ type Programme struct {
 
 // Details is a programme with everything shown in the details view.
 type Details struct {
-	Programme
+	Programme `tstype:",extends"`
 	Subtitle      string `json:"subtitle,omitempty"`
 	Category      string `json:"category,omitempty"`
 	Description   string `json:"description,omitempty"`
@@ -91,7 +91,7 @@ type Freshness struct {
 type GuideReply struct {
 	Channels   []Channel   `json:"channels"`
 	Programmes []Programme `json:"programmes"`
-	Freshness
+	Freshness `tstype:",extends"`
 	// DataEnd is the end of the last programme in the guide data.
 	DataEnd time.Time `json:"dataEnd"`
 }
@@ -100,7 +100,7 @@ type GuideReply struct {
 type UpcomingReply struct {
 	Recordings []Programme `json:"recordings"`
 	Conflicts  []Programme `json:"conflicts"`
-	Freshness
+	Freshness `tstype:",extends"`
 }
 
 // ErrorReply is the body of every error response.
