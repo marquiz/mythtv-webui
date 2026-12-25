@@ -5,6 +5,7 @@
   import PhoneList from './components/PhoneList.svelte'
   import Scrubber from './components/Scrubber.svelte'
   import Grid from './components/Grid.svelte'
+  import Details from './components/Details.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -22,6 +23,7 @@
   const selected = $derived(scrubbing ?? route.t ?? now)
   const loaded = $derived(store.version >= 0 && store.data.loadedDays.size > 0)
   const layout = $derived(width < 600 ? 'list' : 'grid')
+  const placement = $derived(width < 600 ? 'sheet' : width < 1024 ? 'modal' : 'side')
 
   const channels = $derived.by((): Channel[] => {
     store.version
@@ -126,6 +128,7 @@
   {/if}
 
   <main class="content">
+    <div class="view">
     {#if store.loadError}
       <div class="error" role="alert">
         <h2>Cannot load the guide</h2>
@@ -166,6 +169,20 @@
     {:else}
       <p class="placeholder">{route.view}</p>
     {/if}
+    </div>
+
+    {#if route.p && loaded}
+      <Details
+        programme={route.p}
+        known={store.version >= 0 ? store.data.find(route.p.channelId, route.p.start) : undefined}
+        channel={store.data.channels.find((c) => c.id === route.p?.channelId)}
+        mode={store.mode}
+        {placement}
+        load={(ch, start) => store.getDetails(ch, start)}
+        onClose={() => router.closeDetails()}
+        onChannelDay={(p) => router.go({ view: 'channel', ch: p.channelId, t: new Date(p.start) })}
+      />
+    {/if}
   </main>
 
   {#if route.view === 'guide' && layout === 'list' && loaded}
@@ -179,10 +196,16 @@
     display: flex;
     flex-direction: column;
   }
+  /* The view, and details as a side panel from 1024 px. */
   .content {
     flex: 1;
     min-height: 0;
     position: relative;
+    display: flex;
+  }
+  .view {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
   }
