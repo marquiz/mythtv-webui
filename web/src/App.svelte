@@ -6,6 +6,7 @@
   import Scrubber from './components/Scrubber.svelte'
   import Grid from './components/Grid.svelte'
   import Details from './components/Details.svelte'
+  import ChannelDay from './components/ChannelDay.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -163,6 +164,16 @@
         onFocus={(ch) => router.update({ ch })}
         onOpen={openProgramme}
         onChannel={openChannel}
+      />
+    {:else if route.view === 'channel'}
+      <ChannelDay
+        channel={store.version >= 0 ? store.data.channels.find((c) => c.id === route.ch) : undefined}
+        data={store.data}
+        version={store.version}
+        time={selected.getTime()}
+        now={now.getTime()}
+        onOpen={openProgramme}
+        onBack={() => router.go({ view: 'guide' })}
       />
     {:else if route.view === 'upcoming'}
       <p class="placeholder">Upcoming recordings are not available yet.</p>
