@@ -1,0 +1,30 @@
+{
+ "Program": {
+  "CatType": "",
+  "Category": "Movie",
+  "Channel": {
+   "CallSign": "Aurora Two",
+   "ChanId": 1002,
+   "ChanNum": "2",
+   "ChannelName": "Aurora Two",
+   "Visible": true
+  },
+  "Description": "Three short stories of a snowy night.",
+  "EndTime": "2026-12-26T17:30:00Z",
+  "Episode": 0,
+  "Recording": {
+   "EndTs": "2026-12-26T17:30:00Z",
+   "RecType": 1,
+   "RecordId": 9001,
+   "StartTs": "2026-12-26T16:00:00Z",
+   "Status": -1,
+   "StatusName": "Will Record"
+  },
+  "Repeat": false,
+  "Season": 0,
+  "StartTime": "2026-12-26T16:00:00Z",
+  "SubTitle": "",
+  "Title": "Winter Tales (S)",
+  "TotalEpisodes": 0
+ }
+}

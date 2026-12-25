@@ -1,0 +1,93 @@
+{
+ "ProgramGuide": {
+  "Channels": [
+   {
+    "CallSign": "Aurora One",
+    "ChanId": 1001,
+    "ChanNum": "1",
+    "ChannelName": "Aurora One",
+    "Programs": [
+     {
+      "CatType": "",
+      "Category": "Movie",
+      "EndTime": "2026-12-25T20:10:00Z",
+      "Repeat": false,
+      "StartTime": "2026-12-25T18:35:00Z",
+      "SubTitle": "",
+      "Title": "Ten Miles of Snow (S)"
+     },
+     {
+      "CatType": "",
+      "Category": "Series",
+      "EndTime": "2026-12-25T20:40:00Z",
+      "Repeat": false,
+      "StartTime": "2026-12-25T20:10:00Z",
+      "SubTitle": "A Quiet Night",
+      "Title": "Harbour Lights"
+     },
+     {
+      "CatType": "",
+      "Category": "Documentary",
+      "EndTime": "2026-12-25T21:30:00Z",
+      "Repeat": false,
+      "StartTime": "2026-12-25T20:40:00Z",
+      "SubTitle": "",
+      "Title": "The Salt Road"
+     }
+    ],
+    "Visible": true
+   },
+   {
+    "CallSign": "Aurora Two",
+    "ChanId": 1002,
+    "ChanNum": "2",
+    "ChannelName": "Aurora Two",
+    "Programs": [
+     {
+      "CatType": "",
+      "Category": "Movie",
+      "EndTime": "2026-12-25T21:31:26Z",
+      "Repeat": false,
+      "StartTime": "2026-12-25T19:31:26Z",
+      "SubTitle": "",
+      "Title": "Summer at the Lake House (16)"
+     }
+    ],
+    "Visible": true
+   },
+   {
+    "CallSign": "Channel Three",
+    "ChanId": 1003,
+    "ChanNum": "3",
+    "ChannelName": "Channel Three",
+    "Programs": [
+     {
+      "CatType": "",
+      "Category": "Movie",
+      "EndTime": "2026-12-25T20:35:32Z",
+      "Repeat": true,
+      "StartTime": "2026-12-25T19:10:32Z",
+      "SubTitle": "",
+      "Title": "Midnight Orchard (12)"
+     },
+     {
+      "CatType": "",
+      "Category": "Movie",
+      "EndTime": "2026-12-25T22:20:32Z",
+      "Repeat": false,
+      "StartTime": "2026-12-25T20:35:32Z",
+      "SubTitle": "",
+      "Title": "The Glass Valley (16)"
+     }
+    ],
+    "Visible": true
+   }
+  ],
+  "Count": 3,
+  "Details": false,
+  "EndTime": "2026-12-25T21:00:00Z",
+  "StartIndex": 0,
+  "StartTime": "2026-12-25T20:00:00Z",
+  "TotalAvailable": 3
+ }
+}
