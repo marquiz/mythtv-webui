@@ -4,6 +4,7 @@
   import TopBar from './components/TopBar.svelte'
   import PhoneList from './components/PhoneList.svelte'
   import Scrubber from './components/Scrubber.svelte'
+  import Grid from './components/Grid.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -37,6 +38,10 @@
     for (let d = first; d.getTime() <= last.getTime(); d = addDays(d, 1)) out.push(d)
     return out
   })
+
+  // The grid's time axis: from the first to the end of the last day chip.
+  const origin = $derived(days[0].getTime())
+  const end = $derived(addDays(days[days.length - 1], 1).getTime())
 
   const freshness = $derived.by(() => {
     store.version
@@ -142,7 +147,20 @@
         onChannel={openChannel}
       />
     {:else if route.view === 'guide'}
-      <p class="placeholder">Grid layout</p>
+      <Grid
+        {channels}
+        data={store.data}
+        version={store.version}
+        time={selected.getTime()}
+        now={now.getTime()}
+        {origin}
+        {end}
+        focus={route.ch}
+        onTime={(t) => router.update({ t: new Date(t) })}
+        onFocus={(ch) => router.update({ ch })}
+        onOpen={openProgramme}
+        onChannel={openChannel}
+      />
     {:else if route.view === 'upcoming'}
       <p class="placeholder">Upcoming recordings are not available yet.</p>
     {:else}
