@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vite'
 
@@ -7,6 +8,10 @@ export default defineConfig({
     // Embedded into the Go binary by embed.go.
     outDir: 'dist/spa',
     emptyOutDir: true,
+  },
+  test: {
+    // Playwright tests live in e2e/.
+    include: ['src/**/*.test.ts'],
   },
   server: {
     // The Go server, run by `make dev`.

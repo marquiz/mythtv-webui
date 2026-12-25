@@ -7,13 +7,15 @@ IMAGE ?= ghcr.io/marquiz/mythtv-guide
 TAG ?= dev
 
 .PHONY: build go web web-deps test go-test web-test check go-check fmt-check vet \
-	web-check generate generate-check dev image clean
+	web-check generate generate-check dev e2e e2e-docker image clean
+
+PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble
 
 ## build: build the SPA and the server binary (bin/mythtv-guide)
 build: web go
 
 go:
-	$(GO) build -o bin/mythtv-guide ./cmd/mythtv-guide
+	CGO_ENABLED=0 $(GO) build -o bin/mythtv-guide ./cmd/mythtv-guide
 
 web: web-deps
 	$(NPM) --prefix web run build
@@ -45,6 +47,15 @@ vet:
 
 web-check: web-deps
 	$(NPM) --prefix web run check
+
+## e2e: run the Playwright tests against the server in replay mode
+e2e: build
+	cd web && npx playwright test $(E2E_ARGS)
+
+## e2e-docker: the same in the Playwright image, which has the browsers' system libraries
+e2e-docker: build
+	docker run --rm --ipc=host -u $$(id -u):$$(id -g) -e HOME=/tmp -e CI \
+		-v $(CURDIR):/work -w /work/web $(PLAYWRIGHT_IMAGE) npx playwright test $(E2E_ARGS)
 
 ## generate: regenerate web/src/lib/api.gen.ts from the Go app types
 generate:
