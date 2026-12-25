@@ -65,9 +65,15 @@
   const width = $derived(Math.max(0, xOf(end, origin)))
   const height = $derived(channels.length * ROW_HEIGHT)
 
-  // The visible time range and rows, with overscan.
-  const tFrom = $derived(origin + ((scrollLeft / PX_PER_MIN) * 60_000) - OVERSCAN)
-  const tTo = $derived(origin + (((scrollLeft + viewWidth - CHANNEL_WIDTH) / PX_PER_MIN) * 60_000) + OVERSCAN)
+  // The visible time range with overscan, snapped to half hours so the
+  // cells change only every 120 px of scrolling, not on every frame.
+  const STEP = HOUR / 2
+  const tFrom = $derived(
+    Math.floor((origin + (scrollLeft / PX_PER_MIN) * 60_000 - OVERSCAN) / STEP) * STEP,
+  )
+  const tTo = $derived(
+    Math.ceil((origin + ((scrollLeft + viewWidth - CHANNEL_WIDTH) / PX_PER_MIN) * 60_000 + OVERSCAN) / STEP) * STEP,
+  )
   const firstRow = $derived(Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 1))
   const lastRow = $derived(Math.min(channels.length, Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + 1))
 
@@ -78,15 +84,32 @@
     w: number
   }
 
+  // Cells are reused while the data, origin and row stay the same, so the
+  // keyed each skips the ones that did not change.
+  let cellCache = new Map<string, Cell>()
+  let cacheKey = ''
+
   const cells = $derived.by((): Cell[] => {
-    version
+    const key = `${version}/${origin}`
+    if (key !== cacheKey) {
+      cellCache = new Map()
+      cacheKey = key
+    }
+    const next = new Map<string, Cell>()
     const out: Cell[] = []
     for (let row = firstRow; row < lastRow; row++) {
       for (const p of data.inRange(channels[row].id, tFrom, tTo)) {
-        const x = xOf(p.startMs, origin)
-        out.push({ p, row, x, w: xOf(p.endMs, origin) - x })
+        const id = `${p.channelId}@${p.start}`
+        let c = cellCache.get(id)
+        if (!c || c.p !== p || c.row !== row) {
+          const x = xOf(p.startMs, origin)
+          c = { p, row, x, w: xOf(p.endMs, origin) - x }
+        }
+        next.set(id, c)
+        out.push(c)
       }
     }
+    cellCache = next
     return out
   })
 
