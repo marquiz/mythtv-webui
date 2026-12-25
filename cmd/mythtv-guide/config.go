@@ -9,10 +9,12 @@ import (
 
 // config is read from the environment.
 type config struct {
-	backendURL      string
-	mode            string // live or replay
-	fixturesDir     string
-	replayShift     bool
+	backendURL  string
+	mode        string // live or replay
+	fixturesDir string
+	replayShift bool
+	// replayNow, if set, is the server's clock at startup in replay mode.
+	replayNow       time.Time
 	writesEnabled   bool
 	refreshInterval time.Duration
 	nativeURL       string
@@ -34,6 +36,14 @@ func configFromEnv() (config, error) {
 	var err error
 	if cfg.replayShift, err = boolEnv("REPLAY_SHIFT", true); err != nil {
 		return cfg, err
+	}
+	if v := os.Getenv("REPLAY_NOW"); v != "" {
+		if cfg.mode != "replay" {
+			return cfg, fmt.Errorf("REPLAY_NOW is only allowed with MODE=replay")
+		}
+		if cfg.replayNow, err = time.Parse(time.RFC3339, v); err != nil {
+			return cfg, fmt.Errorf("REPLAY_NOW: %q is not an ISO-8601 time", v)
+		}
 	}
 	if cfg.writesEnabled, err = boolEnv("WRITES_ENABLED", false); err != nil {
 		return cfg, err

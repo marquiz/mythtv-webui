@@ -71,9 +71,20 @@ func capture(ctx context.Context, cfg config, args []string) error {
 	return mythtv.Capture(ctx, client, *out, time.Local, time.Now())
 }
 
+// clock returns the server's clock: the real time, or with REPLAY_NOW the
+// time running from that instant.
+func clock(cfg config) func() time.Time {
+	if cfg.replayNow.IsZero() {
+		return time.Now
+	}
+	started := time.Now()
+	return func() time.Time { return cfg.replayNow.Add(time.Since(started)) }
+}
+
 // newApp creates the server and the snapshot it serves; run the snapshot
 // with snap.Run.
-func newApp(cfg config, now time.Time) (*server.Server, *guide.Snapshot, error) {
+func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
+	now := clock(cfg)
 	var reader mythtv.Reader
 	switch cfg.mode {
 	case "live":
@@ -83,7 +94,7 @@ func newApp(cfg config, now time.Time) (*server.Server, *guide.Snapshot, error) 
 		}
 		reader = client
 	case "replay":
-		replay, err := mythtv.NewReplay(cfg.fixturesDir, time.Local, cfg.replayShift, now)
+		replay, err := mythtv.NewReplay(cfg.fixturesDir, time.Local, cfg.replayShift, now())
 		if err != nil {
 			return nil, nil, err
 		}
@@ -100,6 +111,7 @@ func newApp(cfg config, now time.Time) (*server.Server, *guide.Snapshot, error) 
 		GuideInterval:    cfg.refreshInterval,
 		ScheduleInterval: time.Minute,
 		Retry:            30 * time.Second,
+		Now:              now,
 	})
 	srv := server.New(server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap})
 	srv.Handle("/", server.SPAHandler(web.SPA()))
@@ -107,7 +119,7 @@ func newApp(cfg config, now time.Time) (*server.Server, *guide.Snapshot, error) 
 }
 
 func serve(ctx context.Context, cfg config) error {
-	srv, snap, err := newApp(cfg, time.Now())
+	srv, snap, err := newApp(cfg)
 	if err != nil {
 		return err
 	}

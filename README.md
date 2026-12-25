@@ -27,7 +27,8 @@ The server reads its configuration from the environment:
 | `BACKEND_URL` | `http://localhost:6544` | MythTV backend |
 | `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
-| `REPLAY_SHIFT` | `true` | Shift replayed days so the first full day is today |
+| `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |
+| `REPLAY_NOW` | | Replay only: the server's clock at startup, e.g. `2026-10-25T12:00:00+02:00` |
 | `WRITES_ENABLED` | `false` | Not implemented yet; the server stays read-only |
 | `REFRESH_INTERVAL` | `5m` | How often the guide data is reloaded |
 | `BACKEND_TIMEOUT` | `8s` | Timeout of each MythTV call |

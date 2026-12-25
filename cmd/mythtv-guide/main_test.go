@@ -26,7 +26,7 @@ func TestReplayIsReadOnly(t *testing.T) {
 		// Replay must not use the backend at all.
 		backendURL: "http://192.0.2.1:6544",
 	}
-	srv, snap, err := newApp(cfg, time.Now())
+	srv, snap, err := newApp(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
