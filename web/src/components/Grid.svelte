@@ -30,6 +30,7 @@
     now,
     origin,
     end,
+    dataEnd,
     focus,
     onTime,
     onFocus,
@@ -43,6 +44,8 @@
     now: number
     origin: number
     end: number
+    /** End of the guide data; the rest is shaded. */
+    dataEnd: number
     focus: number | null
     onTime: (t: number) => void
     onFocus: (ch: number) => void
@@ -103,6 +106,7 @@
   })
 
   const nowX = $derived(xOf(now, origin))
+  const dataEndX = $derived(dataEnd > 0 ? Math.min(xOf(dataEnd, origin), width) : width)
 
   /** The time last reported from scrolling, so it is not scrolled to again. */
   let reported = 0
@@ -245,6 +249,11 @@
             <StatusIcon status={c.p.status} />
           </button>
         {/each}
+        {#if dataEndX < width}
+          <div class="no-data" style:left="{dataEndX}px" style:width="{width - dataEndX}px">
+            <span>No guide data after {formatDay(new Date(dataEnd))} {formatTime(new Date(dataEnd))}</span>
+          </div>
+        {/if}
         {#if nowX >= 0 && nowX <= width}
           <span class="now-line" style:transform="translateX({nowX}px)" data-testid="now-line"></span>
         {/if}
@@ -427,6 +436,23 @@
     font-size: 0.8rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+  }
+  .no-data {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(135deg, var(--surface), var(--surface) 10px, var(--bg) 10px, var(--bg) 20px);
+    border-left: 2px solid var(--muted);
+  }
+  .no-data span {
+    position: sticky;
+    left: 104px;
+    display: inline-block;
+    margin: 12px;
+    padding: 6px 10px;
+    background: var(--bg);
+    border-radius: 6px;
+    font-weight: 600;
   }
   .now-line {
     position: absolute;

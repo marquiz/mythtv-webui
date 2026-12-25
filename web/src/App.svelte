@@ -12,7 +12,7 @@
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
   import { describeFreshness, Refresher } from './lib/refresh'
-  import { addDays, dayStart } from './lib/time'
+  import { addDays, dayStart, formatDay, formatTime } from './lib/time'
   import type { Channel } from './lib/api.gen'
 
   const router = new Router(browserHistory(), (s) => (route = s))
@@ -46,6 +46,17 @@
   // The grid's time axis: from the first to the end of the last day chip.
   const origin = $derived(days[0].getTime())
   const end = $derived(addDays(days[days.length - 1], 1).getTime())
+
+  // Outside the guide data, say so instead of showing an empty guide.
+  const edgeNotice = $derived.by((): string => {
+    store.version
+    const end = store.data.dataEndMs
+    const t = selected.getTime()
+    const at = (ms: number) => `${formatDay(new Date(ms))} ${formatTime(new Date(ms))}`
+    if (end > 0 && t >= end) return `No guide data after ${at(end)}`
+    if (t < origin) return `No guide data before ${at(origin)}`
+    return ''
+  })
 
   const freshness = $derived.by(() => {
     store.version
@@ -141,6 +152,7 @@
     {:else if !loaded}
       <p class="loading">Loading the guide…</p>
     {:else if route.view === 'guide' && layout === 'list'}
+      {#if edgeNotice}<p class="edge" role="status">{edgeNotice}</p>{/if}
       <PhoneList
         {channels}
         data={store.data}
@@ -152,8 +164,10 @@
         onChannel={openChannel}
       />
     {:else if route.view === 'guide'}
+      {#if edgeNotice}<p class="edge" role="status">{edgeNotice}</p>{/if}
       <Grid
         {channels}
+        dataEnd={store.data.dataEndMs}
         data={store.data}
         version={store.version}
         time={selected.getTime()}
@@ -167,6 +181,7 @@
         onChannel={openChannel}
       />
     {:else if route.view === 'channel'}
+      {#if edgeNotice}<p class="edge" role="status">{edgeNotice}</p>{/if}
       <ChannelDay
         channel={store.version >= 0 ? store.data.channels.find((c) => c.id === route.ch) : undefined}
         data={store.data}
@@ -233,6 +248,14 @@
     padding: 2px 8px;
     background: var(--stale-bg);
     color: var(--stale-fg);
+  }
+  .edge {
+    flex: none;
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--surface-strong);
+    font-weight: 600;
+    text-align: center;
   }
   .error,
   .loading,
