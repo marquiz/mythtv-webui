@@ -122,8 +122,8 @@ func testBackend() *mythBackend {
 	}
 }
 
-// testServer starts the app against backend and loads its snapshot.
-func testServer(t *testing.T, backendURL string, timeout time.Duration, loadSnapshot bool) *httptest.Server {
+// testSnapshot returns a snapshot of backend, loaded if load is set.
+func testSnapshot(t *testing.T, backendURL string, timeout time.Duration, load bool) *guide.Snapshot {
 	t.Helper()
 	client, err := mythtv.NewClient(backendURL, timeout)
 	if err != nil {
@@ -134,24 +134,31 @@ func testServer(t *testing.T, backendURL string, timeout time.Duration, loadSnap
 		Location: time.UTC,
 		Now:      func() time.Time { return now },
 	})
-	if loadSnapshot {
-		ctx, cancel := context.WithCancel(context.Background())
-		t.Cleanup(cancel)
-		go snap.Run(ctx)
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			_, err1 := snap.Guide(now, now.Add(time.Hour))
-			_, err2 := snap.Upcoming()
-			if err1 == nil && err2 == nil {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("snapshot did not load")
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
+	if !load {
+		return snap
 	}
-	srv := New(Config{Mode: "live", NativeURL: "http://mythtv.example", Data: snap})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go snap.Run(ctx)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err1 := snap.Guide(now, now.Add(time.Hour))
+		_, err2 := snap.Upcoming()
+		if err1 == nil && err2 == nil {
+			return snap
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("snapshot did not load")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// testServer starts the app against backend.
+func testServer(t *testing.T, backendURL string, timeout time.Duration, load bool) *httptest.Server {
+	t.Helper()
+	srv := New(Config{Mode: "live", NativeURL: "http://mythtv.example",
+		Data: testSnapshot(t, backendURL, timeout, load)})
 	app := httptest.NewServer(srv.Handler())
 	t.Cleanup(app.Close)
 	return app
