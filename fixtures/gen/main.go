@@ -4,9 +4,9 @@
 //
 //	go run ./fixtures/gen
 //
-// synthetic: 22 channels on 25.-26.12.2026, with on the second day a
-// conflict, a showing skipped from a Record All rule, a Record All rule and a
-// Record Weekly rule.
+// synthetic: 22 channels on 25.-26.12.2026, with a programme being recorded
+// at 18:05 on the first day and, on the second day, a conflict, a showing
+// skipped from a Record All rule, a Record All rule and a Record Weekly rule.
 // The e2e tests in web/e2e rely on its channel IDs, names and fixed
 // programmes.
 //
@@ -147,7 +147,8 @@ var anchors = map[int][]programme{
 	},
 	1002: {
 		{start: utc("2026-12-25T16:00:00Z"), end: utc("2026-12-25T17:20:00Z"), title: "The Snow Queen (7)",
-			category: "Movie", description: "An animated fairy tale about a girl who travels north to save her friend."},
+			category: "Movie", description: "An animated fairy tale about a girl who travels north to save her friend.",
+			rec: &recording{recStatusRecording, "Recording", 9007, recTypeSingle}},
 		{start: utc("2026-12-26T16:00:00Z"), end: utc("2026-12-26T17:30:00Z"), title: "Winter Tales (S)",
 			category: "Movie", description: "Three short stories of a snowy night.",
 			rec: &recording{recStatusWillRecord, "Will Record", 9001, recTypeSingle}},

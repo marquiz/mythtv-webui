@@ -1,7 +1,35 @@
 {
  "ProgramList": {
-  "Count": 5,
+  "Count": 6,
   "Programs": [
+   {
+    "CatType": "",
+    "Category": "Movie",
+    "Channel": {
+     "CallSign": "Aurora Two",
+     "ChanId": 1002,
+     "ChanNum": "2",
+     "ChannelName": "Aurora Two",
+     "Visible": true
+    },
+    "Description": "An animated fairy tale about a girl who travels north to save her friend.",
+    "EndTime": "2026-12-25T17:20:00Z",
+    "Episode": 0,
+    "Recording": {
+     "EndTs": "2026-12-25T17:20:00Z",
+     "RecType": 1,
+     "RecordId": 9007,
+     "StartTs": "2026-12-25T16:00:00Z",
+     "Status": -2,
+     "StatusName": "Recording"
+    },
+    "Repeat": false,
+    "Season": 0,
+    "StartTime": "2026-12-25T16:00:00Z",
+    "SubTitle": "",
+    "Title": "The Snow Queen (7)",
+    "TotalEpisodes": 0
+   },
    {
     "CatType": "",
     "Category": "Movie",
@@ -144,6 +172,6 @@
    }
   ],
   "StartIndex": 0,
-  "TotalAvailable": 5
+  "TotalAvailable": 6
  }
 }

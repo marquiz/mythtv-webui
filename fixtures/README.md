@@ -18,6 +18,8 @@ programmes listed here; change them in `gen/main.go` and the tests together.
 on 25.-26.12.2026. Programmes start before the first day and run past the
 last. Fixed programmes:
 
+- recording now: "The Snow Queen (7)" on Aurora Two (1002), 25.12. 18.00-19.20
+  (Single Record, rule 9007), for tests whose clock is 25.12.2026 18:05
 - two adjacent 5-minute programmes on Culture & Arts (1005), 25.12. 17.50.05
   and 17.55
 - on 26.12. (always tomorrow when replayed with the shift, so these stay

@@ -633,6 +633,14 @@
       "Description": "An animated fairy tale about a girl who travels north to save her friend.",
       "EndTime": "2026-12-25T17:20:00Z",
       "Episode": 0,
+      "Recording": {
+       "EndTs": "2026-12-25T17:20:00Z",
+       "RecType": 1,
+       "RecordId": 9007,
+       "StartTs": "2026-12-25T16:00:00Z",
+       "Status": -2,
+       "StatusName": "Recording"
+      },
       "Repeat": false,
       "Season": 0,
       "StartTime": "2026-12-25T16:00:00Z",
