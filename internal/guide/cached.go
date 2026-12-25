@@ -42,7 +42,7 @@ func (c *cached[T]) refresh(ctx context.Context, load func(context.Context) (T, 
 	}
 	c.value = v
 	c.loaded = true
-	c.updatedAt = c.now()
+	c.updatedAt = c.now().UTC()
 	c.stale = false
 	return nil
 }
