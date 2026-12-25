@@ -1,6 +1,191 @@
+<!-- The app shell: top bar, stale banner, and the view for the URL state. -->
 <script lang="ts">
+  import { onMount } from 'svelte'
+  import TopBar from './components/TopBar.svelte'
+  import PhoneList from './components/PhoneList.svelte'
+  import Scrubber from './components/Scrubber.svelte'
+  import { store } from './lib/store.svelte'
+  import { hidden } from './lib/hidden.svelte'
+  import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
+  import { describeFreshness, Refresher } from './lib/refresh'
+  import { addDays, dayStart } from './lib/time'
+  import type { Channel } from './lib/api.gen'
+
+  const router = new Router(browserHistory(), (s) => (route = s))
+  let route = $state<ViewState>(router.state)
+  let now = $state(new Date())
+  let width = $state(window.innerWidth)
+  /** The time while the scrubber is dragged, before it goes to the URL. */
+  let scrubbing = $state<Date | null>(null)
+
+  const selected = $derived(scrubbing ?? route.t ?? now)
+  const loaded = $derived(store.version >= 0 && store.data.loadedDays.size > 0)
+  const layout = $derived(width < 600 ? 'list' : 'grid')
+
+  const channels = $derived.by((): Channel[] => {
+    store.version
+    return store.data.channels.filter((c) => !hidden.has(c.id))
+  })
+
+  // Day chips: from yesterday to the last day of the guide data.
+  const days = $derived.by((): Date[] => {
+    store.version
+    const first = addDays(now, -1)
+    const end = store.data.dataEndMs
+    const last = end > 0 ? dayStart(new Date(end - 1)) : dayStart(now)
+    const out: Date[] = []
+    for (let d = first; d.getTime() <= last.getTime(); d = addDays(d, 1)) out.push(d)
+    return out
+  })
+
+  const freshness = $derived.by(() => {
+    store.version
+    return describeFreshness(store.data.updatedAt, store.data.stale, store.refreshError !== null, now.getTime())
+  })
+
+  const refresher = new Refresher(
+    () => store.refresh(selected),
+    (e) => (store.refreshError = e),
+    document,
+  )
+
+  onMount(() => {
+    store.start(selected)
+    refresher.start()
+    // Moves the now marker, and the guide while it follows now.
+    const tick = setInterval(() => (now = new Date()), 30_000)
+    return () => {
+      clearInterval(tick)
+      refresher.stop()
+    }
+  })
+
+  // Load the day in view when it changes.
+  $effect(() => {
+    if (loaded) store.ensureDay(selected)
+  })
+
+  function selectDay(day: Date) {
+    const base = route.t ?? now
+    const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), base.getHours(), base.getMinutes())
+    router.update({ t })
+  }
+
+  function selectTime(hhmm: string) {
+    const m = /^(\d{2}):(\d{2})$/.exec(hhmm)
+    if (!m) return
+    const t = new Date(selected)
+    t.setHours(Number(m[1]), Number(m[2]), 0, 0)
+    router.update({ t })
+  }
+
+  function scrubTo(t: Date, done: boolean) {
+    if (done) {
+      scrubbing = null
+      router.update({ t })
+    } else {
+      scrubbing = t
+    }
+  }
+
+  function openProgramme(p: ProgrammeRef) {
+    router.openDetails(p)
+  }
+
+  function openChannel(ch: number) {
+    router.go({ view: 'channel', ch, t: selected })
+  }
 </script>
 
-<main>
-  <h1>TV Guide</h1>
-</main>
+<svelte:window bind:innerWidth={width} />
+
+<div class="app">
+  <TopBar
+    {selected}
+    {days}
+    replay={store.mode?.mode === 'replay'}
+    {freshness}
+    onDay={selectDay}
+    onNow={() => router.update({ t: null })}
+    onTime={selectTime}
+    onUpcoming={() => router.go({ view: 'upcoming' })}
+    onSettings={() => router.go({ view: 'settings' })}
+    onHome={() => router.go({ view: 'guide' })}
+  />
+
+  {#if freshness.stale && !store.loadError}
+    <div class="stale" role="status">
+      <span>{freshness.label}</span>
+      <button onclick={() => refresher.run()}>Retry</button>
+    </div>
+  {/if}
+
+  <main class="content">
+    {#if store.loadError}
+      <div class="error" role="alert">
+        <h2>Cannot load the guide</h2>
+        <p>{store.loadError.message}</p>
+        {#if store.loadError.detail}<p class="detail">{store.loadError.detail}</p>{/if}
+        <button class="primary" onclick={() => store.start(selected)}>Retry</button>
+      </div>
+    {:else if !loaded}
+      <p class="loading">Loading the guide…</p>
+    {:else if route.view === 'guide' && layout === 'list'}
+      <PhoneList
+        {channels}
+        data={store.data}
+        version={store.version}
+        time={selected.getTime()}
+        focus={route.ch}
+        onFocus={(ch) => router.update({ ch })}
+        onOpen={openProgramme}
+        onChannel={openChannel}
+      />
+    {:else if route.view === 'guide'}
+      <p class="placeholder">Grid layout</p>
+    {:else if route.view === 'upcoming'}
+      <p class="placeholder">Upcoming recordings are not available yet.</p>
+    {:else}
+      <p class="placeholder">{route.view}</p>
+    {/if}
+  </main>
+
+  {#if route.view === 'guide' && layout === 'list' && loaded}
+    <Scrubber value={selected} {now} onChange={scrubTo} />
+  {/if}
+</div>
+
+<style>
+  .app {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .stale {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 8px;
+    background: var(--stale-bg);
+    color: var(--stale-fg);
+  }
+  .error,
+  .loading,
+  .placeholder {
+    padding: 24px 16px;
+    margin: 0;
+  }
+  .detail {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+</style>
