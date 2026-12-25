@@ -17,8 +17,15 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: 'perf.spec.ts' },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: 'perf.spec.ts' },
+    // Measures timing, so it runs alone after the others.
+    {
+      name: 'perf',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: 'perf.spec.ts',
+      dependencies: ['chromium', 'webkit'],
+    },
   ],
   webServer: {
     command: '../bin/mythtv-guide',
