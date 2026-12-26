@@ -1,0 +1,31 @@
+# mythtv-guide
+
+Web UI for the MythTV program guide and its recordings.
+
+```sh
+helm install mythtv-guide oci://ghcr.io/marquiz/charts/mythtv-guide \
+  --version <X.Y.Z> --set backendURL=http://mythtv:6544
+```
+
+Version `X.Y.Z` of the chart installs image `vX.Y.Z`. Version `0.0.0-main` is
+the latest build of `main` and is overwritten on every push: set
+`image.pullPolicy=Always` with it, and restart the pod to update, as
+`helm upgrade` alone does not.
+
+The chart creates a Deployment and a ClusterIP Service on port 80, and leaves
+exposing the Service to you. The pod runs as non-root with no capabilities, a
+read-only root filesystem and no service account token.
+
+## Values
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backendURL | string | `""` | URL of the MythTV backend, e.g. `http://mythtv:6544`. Required |
+| image.digest | string | `""` | Image digest, e.g. `sha256:...`. If set, it decides the image, not the tag |
+| image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. Use `Always` with the rolling `v0.0.0-main` tag |
+| image.repository | string | `"ghcr.io/marquiz/mythtv-guide"` | Image repository |
+| image.tag | string | the chart's `appVersion` | Image tag |
+| nativeUIURL | string | `""` | Public URL of MythTV's own web app |
+| resources | object | `{"limits":{"memory":"256Mi"},"requests":{"cpu":"10m","memory":"32Mi"}}` | Container resources |
+| timezone | string | `"UTC"` | Time zone for local days, e.g. `Europe/Helsinki` |
+| writesEnabled | bool | `false` | Allow scheduling and removing recordings. There is no login: anyone who can reach the service can then do so |

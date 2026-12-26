@@ -1,0 +1,19 @@
+# {{ template "chart.name" . }}
+
+{{ template "chart.description" . }}.
+
+```sh
+helm install mythtv-guide oci://ghcr.io/marquiz/charts/mythtv-guide \
+  --version <X.Y.Z> --set backendURL=http://mythtv:6544
+```
+
+Version `X.Y.Z` of the chart installs image `vX.Y.Z`. Version `0.0.0-main` is
+the latest build of `main` and is overwritten on every push: set
+`image.pullPolicy=Always` with it, and restart the pod to update, as
+`helm upgrade` alone does not.
+
+The chart creates a Deployment and a ClusterIP Service on port 80, and leaves
+exposing the Service to you. The pod runs as non-root with no capabilities, a
+read-only root filesystem and no service account token.
+
+{{ template "chart.valuesSection" . }}

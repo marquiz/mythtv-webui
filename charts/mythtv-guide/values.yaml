@@ -1,0 +1,31 @@
+image:
+  # -- Image repository
+  repository: ghcr.io/marquiz/mythtv-guide
+  # -- Image tag
+  # @default -- the chart's `appVersion`
+  tag: ""
+  # -- Image digest, e.g. `sha256:...`. If set, it decides the image, not the tag
+  digest: ""
+  # -- Image pull policy. Use `Always` with the rolling `v0.0.0-main` tag
+  pullPolicy: IfNotPresent
+
+# -- (string) URL of the MythTV backend, e.g. `http://mythtv:6544`. Required
+backendURL: ""
+
+# -- Public URL of MythTV's own web app
+nativeUIURL: ""
+
+# -- Allow scheduling and removing recordings. There is no login: anyone who
+# can reach the service can then do so
+writesEnabled: false
+
+# -- Time zone for local days, e.g. `Europe/Helsinki`
+timezone: UTC
+
+# -- Container resources
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi

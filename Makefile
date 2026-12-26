@@ -2,15 +2,21 @@
 
 GO ?= go
 NPM ?= npm
+HELM ?= helm
 BACKEND_URL ?= http://localhost:6544
 IMAGE ?= ghcr.io/marquiz/mythtv-guide
 TAG ?= dev
 
 .PHONY: build go web web-deps test go-test web-test check go-check fmt-check vet \
-	web-check generate generate-check dev e2e e2e-docker image clean
+	web-check generate generate-check chart-docs chart-check \
+	dev e2e e2e-docker image clean
 
 # The same image as in .github/workflows/check.yaml.
 PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+
+CHART := charts/mythtv-guide
+# Dependabot does not update this.
+HELM_DOCS ?= $(GO) run github.com/norwoodj/helm-docs/cmd/helm-docs@v1.16.1
 
 ## build: build the SPA and the server binary (bin/mythtv-guide)
 build: web go
@@ -36,7 +42,7 @@ web-test: web-deps
 	$(NPM) --prefix web test
 
 ## check: everything CI checks
-check: go-check web-check web-test web generate-check
+check: go-check web-check web-test web generate-check chart-check
 
 go-check: fmt-check vet go-test
 
@@ -65,6 +71,16 @@ generate:
 generate-check: generate
 	@git diff --exit-code -- web/src/lib/api.gen.ts || \
 		{ echo "web/src/lib/api.gen.ts is out of date: run make generate"; exit 1; }
+
+## chart-docs: regenerate the Helm chart's README.md from its values.yaml
+chart-docs:
+	$(HELM_DOCS) --chart-search-root $(CHART)
+
+chart-check: chart-docs
+	@git diff --exit-code -- $(CHART)/README.md || \
+		{ echo "$(CHART)/README.md is out of date: run make chart-docs"; exit 1; }
+	$(HELM) lint --strict $(CHART) --set backendURL=http://mythtv:6544
+	$(HELM) template test $(CHART) --set backendURL=http://mythtv:6544 > /dev/null
 
 ## dev: run the server against BACKEND_URL (read-only) and the Vite dev server
 dev: web-deps

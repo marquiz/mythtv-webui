@@ -1,0 +1,10 @@
+apiVersion: v2
+name: mythtv-guide
+description: Web UI for the MythTV program guide and its recordings
+type: application
+# Placeholders for builds of main; CI sets both from the release tag.
+version: 0.0.0-main
+appVersion: v0.0.0-main
+home: https://github.com/marquiz/mythtv-webui
+sources:
+  - https://github.com/marquiz/mythtv-webui

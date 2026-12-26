@@ -7,7 +7,7 @@ browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set.
 
 ## Development
 
-Needs Go 1.26+ and Node 26+.
+Needs Go 1.26+, Node 26+ and, for the chart, Helm.
 
 | Command | What it does |
 |---|---|
@@ -15,7 +15,7 @@ Needs Go 1.26+ and Node 26+.
 | `make test` | Go tests (`go test -race ./...`) and Vitest unit tests. |
 | `make build` | Builds the SPA and `bin/mythtv-guide` with the SPA embedded. |
 | `make image` | Builds the container image `ghcr.io/marquiz/mythtv-guide:dev`. |
-| `make check` | gofmt, vet, Go tests, Svelte type check, Vitest, SPA build, generated types up to date. |
+| `make check` | gofmt, vet, Go tests, Svelte type check, Vitest, SPA build, generated types up to date, Helm chart. |
 | `make e2e` | Playwright tests (Chromium and WebKit) against the server in replay mode with `fixtures/synthetic` and a fixed clock. Needs the browsers' system libraries (`npx playwright install --with-deps`). |
 | `make e2e-docker` | The same in the Playwright container image, with no browser setup on the host. Pass Playwright arguments in `E2E_ARGS`, e.g. `E2E_ARGS="grid --project=chromium"`. |
 | `make generate` | Regenerates `web/src/lib/api.gen.ts` from the Go app types in `internal/guide/types.go`. |
@@ -55,6 +55,13 @@ cosign verify ghcr.io/marquiz/mythtv-guide:v0.0.0-main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/marquiz/mythtv-webui/\.github/workflows/image\.yaml@refs/(heads/main|tags/v.+)$'
 ```
+
+## Helm chart
+
+The same workflow pushes and signs the chart
+`oci://ghcr.io/marquiz/charts/mythtv-guide`, versioned like the image but
+without the `v`. See [its README](charts/mythtv-guide/README.md), which
+`make chart-docs` generates from `values.yaml`.
 
 ## License
 

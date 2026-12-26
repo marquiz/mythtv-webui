@@ -1,6 +1,6 @@
-# Runs the checks, then builds, pushes and signs the image in GHCR: from main as
-# v0.0.0-main (unstable, overwritten on every push), and from a v* tag with
-# the tag name.
+# Runs the checks, then builds, pushes and signs the image and the Helm chart in
+# GHCR: from main as v0.0.0-main (unstable, overwritten on every push), and from
+# a v* tag with the tag name. The chart version has no "v" prefix.
 name: image
 
 on:
@@ -66,3 +66,42 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
+
+  chart:
+    needs: push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing
+    env:
+      REPO: ghcr.io/${{ github.repository_owner }}/charts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package and push the chart
+        id: push
+        shell: bash # for pipefail
+        run: |
+          tag=v0.0.0-main
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag=$GITHUB_REF_NAME
+          fi
+          version=${tag#v}
+          helm package charts/mythtv-guide --version "$version" --app-version "$tag"
+          helm push "mythtv-guide-$version.tgz" "oci://$REPO" 2>&1 | tee push.log
+          digest=$(awk '$1 == "Digest:" {print $2}' push.log)
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the chart
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "$REPO/mythtv-guide@$DIGEST"
