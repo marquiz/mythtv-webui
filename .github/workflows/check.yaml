@@ -50,6 +50,10 @@ jobs:
       - name: Install make
         run: apt-get update && apt-get install -y --no-install-recommends make
       - uses: actions/checkout@v5
+      # The job runs as root but the checkout is owned by the runner user,
+      # which git refuses, so go build cannot stamp the VCS info.
+      - name: Trust the checkout
+        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
