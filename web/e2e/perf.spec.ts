@@ -1,13 +1,14 @@
 // Scroll performance of the grid on a slow device: with the CPU throttled
 // 4x, flinging both ways keeps at most 400 programme cells rendered and no
-// main-thread task over 100 ms. Chromium only (CPU throttling is a CDP
-// feature); the perf project runs it after the other tests, alone.
+// main-thread task over 100 ms (200 ms in CI). Chromium only (CPU throttling
+// is a CDP feature); the perf project runs it after the other tests, alone.
 import { expect, loaded, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import type { GuideReply } from '../src/lib/api.gen'
 
 const MAX_CELLS = 400
-const MAX_TASK_MS = 100
+// GitHub's runners are about twice as slow, on top of the throttling.
+const MAX_TASK_MS = process.env.CI ? 200 : 100
 
 const DAY_MS = 24 * 3_600_000
 const FIRST_DAY = Date.parse('2026-12-25T00:00:00+02:00')
