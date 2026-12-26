@@ -70,3 +70,10 @@ jobs:
             web/test-results
             web/playwright-report
           retention-days: 7
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Image builds (not pushed)
+        run: make image
