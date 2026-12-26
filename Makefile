@@ -9,7 +9,8 @@ TAG ?= dev
 .PHONY: build go web web-deps test go-test web-test check go-check fmt-check vet \
 	web-check generate generate-check dev e2e e2e-docker image clean
 
-PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble
+# The same image as in .github/workflows/check.yaml.
+PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 ## build: build the SPA and the server binary (bin/mythtv-guide)
 build: web go

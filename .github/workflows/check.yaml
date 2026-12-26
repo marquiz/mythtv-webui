@@ -41,9 +41,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     # The image has the browsers and their system libraries; keep its
-    # version equal to @playwright/test in web/package.json.
+    # version equal to @playwright/test in web/package.json, and to
+    # PLAYWRIGHT_IMAGE in the Makefile. Dependabot does not update these.
     container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --ipc=host
     steps:
       - name: Install make
