@@ -1,10 +1,9 @@
-# Checks for pull requests and main. Needs no MythTV backend.
+# Checks for pull requests; image.yaml calls it for main and tags before
+# pushing an image. Needs no MythTV backend.
 name: check
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:

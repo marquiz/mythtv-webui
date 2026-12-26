@@ -38,6 +38,15 @@ The server reads its configuration from the environment:
 | `LISTEN_ADDR` | `:8080` | Listen address |
 | `TZ` | system | Time zone for local days |
 
+## Images
+
+The `image` workflow runs the checks, then pushes
+`ghcr.io/marquiz/mythtv-guide`:
+
+- `v0.0.0-main` from every push to `main`. It is overwritten each time, so
+  use it for trying things out, with `imagePullPolicy: Always`.
+- `vX.Y.Z` from a `vX.Y.Z` tag, for deployments.
+
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).
