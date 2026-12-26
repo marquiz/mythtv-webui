@@ -47,6 +47,15 @@ The `image` workflow runs the checks, then pushes
   use it for trying things out, with `imagePullPolicy: Always`.
 - `vX.Y.Z` from a `vX.Y.Z` tag, for deployments.
 
+Images after `v0.0.1` are signed with [cosign](https://docs.sigstore.dev/)
+(keyless). To verify one:
+
+```sh
+cosign verify ghcr.io/marquiz/mythtv-guide:v0.0.0-main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/marquiz/mythtv-webui/\.github/workflows/image\.yaml@refs/(heads/main|tags/v.+)$'
+```
+
 ## License
 
 Apache License 2.0, see [LICENSE](LICENSE).

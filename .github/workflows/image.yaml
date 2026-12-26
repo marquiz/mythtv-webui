@@ -1,4 +1,4 @@
-# Runs the checks, then builds and pushes the image to GHCR: from main as
+# Runs the checks, then builds, pushes and signs the image in GHCR: from main as
 # v0.0.0-main (unstable, overwritten on every push), and from a v* tag with
 # the tag name.
 name: image
@@ -27,6 +27,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # keyless signing
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/mythtv-guide
     steps:
@@ -46,6 +47,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
+        id: build
         with:
           context: .
           push: true
@@ -57,3 +59,10 @@ jobs:
             org.opencontainers.image.licenses=Apache-2.0
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: sigstore/cosign-installer@v4.1.4
+      # Keyless: the signature is tied to this workflow's identity. Sign the
+      # digest, as a tag could be moved in between.
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
