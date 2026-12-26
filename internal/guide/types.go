@@ -34,6 +34,21 @@ const (
 	RuleOther      RuleType = "other"
 )
 
+// Genre is the kind of programme, shown as a colour in the guide.
+type Genre string
+
+const (
+	GenreNone Genre = ""
+	// GenreFilm is films and drama series, which DVB does not tell apart.
+	GenreFilm          Genre = "film"
+	GenreNews          Genre = "news"
+	GenreFactual       Genre = "factual"
+	GenreEntertainment Genre = "entertainment"
+	GenreSports        Genre = "sports"
+	GenreKids          Genre = "kids"
+	GenreCulture       Genre = "culture"
+)
+
 // Channel is a visible channel.
 type Channel struct {
 	ID     int    `json:"id"`
@@ -50,6 +65,7 @@ type Programme struct {
 	Title     string    `json:"title"`
 	// Rating is the age rating split off the title, e.g. "7" or "S".
 	Rating string `json:"rating,omitempty"`
+	Genre  Genre  `json:"genre,omitempty"`
 	Status Status `json:"status"`
 	// RuleID is the ID of the rule that applies, from the schedule.
 	RuleID int `json:"ruleId,omitempty"`

@@ -134,7 +134,7 @@ func TestProgrammeFrom(t *testing.T) {
 		{
 			name: "unscheduled",
 			in:   mythtv.Program{StartTime: start, EndTime: end, Title: "Evening News"},
-			want: Programme{ChannelID: 1005, Start: start, End: end, Title: "Evening News", Status: StatusNone},
+			want: Programme{ChannelID: 1005, Start: start, End: end, Title: "Evening News", Genre: GenreNews, Status: StatusNone},
 		},
 		{
 			name: "scheduled, guide without details",
@@ -214,7 +214,7 @@ func TestDetailsFrom(t *testing.T) {
 	}
 	want := Details{
 		Programme: Programme{ChannelID: 1005, Start: start, End: end, Title: "Cinema: Paper Moons",
-			Rating: "S", Status: StatusWillRecord, RuleID: 9001},
+			Rating: "S", Genre: GenreFilm, Status: StatusWillRecord, RuleID: 9001},
 		Description: "An award-winning film.",
 		Category:    "Movie",
 		Season:      2, Episode: 3, TotalEpisodes: 8,

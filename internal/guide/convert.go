@@ -120,6 +120,7 @@ func programmeFrom(channelID int, p mythtv.Program) Programme {
 		End:       p.EndTime.UTC(),
 		Title:     title,
 		Rating:    rating,
+		Genre:     genreFrom(p.Category, title),
 		Status:    StatusNone,
 	}
 	if p.Recording != nil {

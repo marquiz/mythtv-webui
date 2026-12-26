@@ -32,6 +32,21 @@ export const RuleDontRecord: RuleType = "dontRecord";
 export const RuleTemplate: RuleType = "template";
 export const RuleOther: RuleType = "other";
 /**
+ * Genre is the kind of programme, shown as a colour in the guide.
+ */
+export const GenreNone = "";
+/**
+ * GenreFilm is films and drama series, which DVB does not tell apart.
+ */
+export const GenreFilm = "film";
+export const GenreNews = "news";
+export const GenreFactual = "factual";
+export const GenreEntertainment = "entertainment";
+export const GenreSports = "sports";
+export const GenreKids = "kids";
+export const GenreCulture = "culture";
+export type Genre = typeof GenreNone | typeof GenreFilm | typeof GenreNews | typeof GenreFactual | typeof GenreEntertainment | typeof GenreSports | typeof GenreKids | typeof GenreCulture;
+/**
  * Channel is a visible channel.
  */
 export interface Channel {
@@ -52,6 +67,7 @@ export interface Programme {
    * Rating is the age rating split off the title, e.g. "7" or "S".
    */
   rating?: string;
+  genre?: Genre;
   status: Status;
   /**
    * RuleID is the ID of the rule that applies, from the schedule.
