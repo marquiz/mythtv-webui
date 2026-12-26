@@ -3,7 +3,7 @@
 A small web UI for browsing the MythTV v36 program guide and its recording
 status, made for phones first. It is a Go server (`cmd/mythtv-guide`) that
 embeds a Svelte SPA (`web/`) and talks to the MythTV Services API itself; the
-browser never contacts MythTV. It is read-only.
+browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set.
 
 ## Development
 
@@ -31,7 +31,7 @@ The server reads its configuration from the environment:
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
 | `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |
 | `REPLAY_NOW` | | Replay only: the server's clock at startup, e.g. `2026-10-25T12:00:00+02:00` |
-| `WRITES_ENABLED` | `false` | Not implemented yet; the server stays read-only |
+| `WRITES_ENABLED` | `false` | Allow recording a showing or a series, skipping a showing, and removing such rules. Anyone who can reach the server can then do so. Ignored in replay mode |
 | `REFRESH_INTERVAL` | `5m` | How often the guide data is reloaded |
 | `BACKEND_TIMEOUT` | `8s` | Timeout of each MythTV call |
 | `NATIVE_UI_URL` | | Public URL of MythTV's own web app |

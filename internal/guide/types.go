@@ -84,6 +84,51 @@ type Details struct {
 	// StatusName is the scheduler's own wording, e.g. "Earlier Showing".
 	StatusName string   `json:"statusName,omitempty"`
 	RuleType   RuleType `json:"ruleType,omitempty"`
+	// Actions are the writes allowed for this programme now.
+	Actions []Action `json:"actions"`
+	// RuleTitle and RuleUpcoming describe a series rule that can be
+	// removed: its title and its number of upcoming recordings.
+	RuleTitle    string `json:"ruleTitle,omitempty"`
+	RuleUpcoming int    `json:"ruleUpcoming,omitempty"`
+}
+
+// Action is a write that the UI may offer.
+type Action string
+
+const (
+	// ActionRecordShowing records one showing.
+	ActionRecordShowing Action = "recordShowing"
+	// ActionRecordSeries records every showing with the same title.
+	ActionRecordSeries Action = "recordSeries"
+	// ActionSkip skips one showing of a recurring rule.
+	ActionSkip Action = "skip"
+	// ActionRemoveRule removes the programme's rule: cancels a single
+	// recording, stops a series or undoes a skip.
+	ActionRemoveRule Action = "removeRule"
+)
+
+// RecordRequest asks to record a programme.
+type RecordRequest struct {
+	ChannelID int       `json:"channelId"`
+	Start     time.Time `json:"start"`
+	// Type is "single" for this showing, or "all" for the series.
+	Type RuleType `json:"type"`
+}
+
+// SkipRequest asks to skip one showing.
+type SkipRequest struct {
+	ChannelID int       `json:"channelId"`
+	Start     time.Time `json:"start"`
+}
+
+// WriteReply is the reply to a successful write.
+type WriteReply struct {
+	// Programme is the programme with its new status, if the write was
+	// for one programme.
+	Programme *Programme `json:"programme,omitempty"`
+	// Pending is set if MythTV accepted the write but has not
+	// rescheduled yet.
+	Pending bool `json:"pending"`
 }
 
 // Mode tells the UI what it may do.
@@ -91,7 +136,7 @@ type Mode struct {
 	// Mode is "live" or "replay".
 	Mode          string   `json:"mode"`
 	WritesEnabled bool     `json:"writesEnabled"`
-	Actions       []string `json:"actions"`
+	Actions       []Action `json:"actions"`
 	// NativeURL is the public URL of MythTV's own web app, if configured.
 	NativeURL string `json:"nativeUrl,omitempty"`
 }

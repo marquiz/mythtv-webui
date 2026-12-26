@@ -35,8 +35,12 @@ type key struct {
 	start     int64 // Unix seconds
 }
 
+func newKey(channelID int, start time.Time) key {
+	return key{channelID: channelID, start: start.Unix()}
+}
+
 func keyOf(p Programme) key {
-	return key{channelID: p.ChannelID, start: p.Start.Unix()}
+	return newKey(p.ChannelID, p.Start)
 }
 
 // guideData is the guide from MythTV, without the schedule joined in.
@@ -284,6 +288,43 @@ func (s *Snapshot) Upcoming() (UpcomingReply, error) {
 		}
 	}
 	return reply, nil
+}
+
+// find returns a programme with its current status, from the guide data or,
+// if not there, from the schedule.
+func (s *Snapshot) find(channelID int, start time.Time) (Programme, bool) {
+	data, _, _ := s.guide.get()
+	sch, _, _ := s.schedule.get()
+	for _, p := range data.programmes[channelID] {
+		if p.Start.Equal(start) {
+			return join(p, sch, s.now()), true
+		}
+	}
+	p, ok := sch.byKey[newKey(channelID, start)]
+	return p, ok
+}
+
+// hasEnded tells whether a known programme has ended.
+func (s *Snapshot) hasEnded(channelID int, start time.Time) bool {
+	p, ok := s.find(channelID, start)
+	return ok && !p.End.After(s.now())
+}
+
+// upcomingCount returns the number of upcoming recordings of a rule.
+func (s *Snapshot) upcomingCount(ruleID int) int {
+	sch, _, _ := s.schedule.get()
+	count := 0
+	for _, p := range sch.list {
+		if p.RuleID == ruleID && p.Status == StatusWillRecord && p.End.After(s.now()) {
+			count++
+		}
+	}
+	return count
+}
+
+// refreshSchedule reloads the schedule now, after a write.
+func (s *Snapshot) refreshSchedule(ctx context.Context) error {
+	return s.schedule.refresh(ctx, s.schedule.load)
 }
 
 // Details fetches the full details of a programme from MythTV.

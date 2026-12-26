@@ -86,6 +86,7 @@ func clock(cfg config) func() time.Time {
 func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 	now := clock(cfg)
 	var reader mythtv.Reader
+	var writer mythtv.Writer // only in live mode with writes enabled
 	switch cfg.mode {
 	case "live":
 		client, err := mythtv.NewClient(cfg.backendURL, cfg.backendTimeout)
@@ -93,6 +94,9 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 			return nil, nil, err
 		}
 		reader = client
+		if cfg.writesEnabled {
+			writer = mythtv.NewWriteClient(client)
+		}
 	case "replay":
 		replay, err := mythtv.NewReplay(cfg.fixturesDir, time.Local, cfg.replayShift, now())
 		if err != nil {
@@ -100,11 +104,9 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 		}
 		slog.Info("replaying fixtures", "dir", cfg.fixturesDir, "shift", cfg.replayShift, "data", replay.String())
 		reader = replay
-	}
-
-	// Writes are not implemented yet, and are never allowed in replay mode.
-	if cfg.writesEnabled {
-		slog.Warn("WRITES_ENABLED is set, but writes are not implemented yet; staying read-only")
+		if cfg.writesEnabled {
+			slog.Warn("WRITES_ENABLED is ignored in replay mode")
+		}
 	}
 
 	snap := guide.NewSnapshot(reader, guide.SnapshotConfig{
@@ -113,7 +115,11 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 		Retry:            30 * time.Second,
 		Now:              now,
 	})
-	srv := server.New(server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap})
+	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap}
+	if writer != nil {
+		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second)
+	}
+	srv := server.New(srvCfg)
 	srv.Handle("/", server.SPAHandler(web.SPA()))
 	return srv, snap, nil
 }
@@ -133,6 +139,7 @@ func serve(ctx context.Context, cfg config) error {
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", cfg.backendURL,
+		"writes", cfg.writesEnabled && cfg.mode == "live",
 		"timezone", time.Now().Format("MST -07:00"))
 
 	select {

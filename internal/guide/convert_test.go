@@ -221,6 +221,7 @@ func TestDetailsFrom(t *testing.T) {
 		Repeat:     true,
 		StatusName: "Will Record",
 		RuleType:   RuleSingle,
+		Actions:    []Action{},
 	}
 	if got := detailsFrom(in); !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", got, want)

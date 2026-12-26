@@ -160,6 +160,7 @@ func detailsFrom(p mythtv.Program) Details {
 		Episode:       p.Episode,
 		TotalEpisodes: p.TotalEpisodes,
 		Repeat:        p.Repeat,
+		Actions:       []Action{},
 	}
 	if p.Recording != nil {
 		d.StatusName = p.Recording.StatusName

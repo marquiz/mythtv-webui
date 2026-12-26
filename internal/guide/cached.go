@@ -16,6 +16,10 @@ type cached[T any] struct {
 	retry    time.Duration
 	now      func() time.Time
 
+	// loading makes loads run one at a time, so that a slow load cannot
+	// overwrite the result of a later one.
+	loading sync.Mutex
+
 	mu        sync.RWMutex
 	value     T
 	loaded    bool
@@ -32,6 +36,8 @@ func (c *cached[T]) get() (T, Freshness, bool) {
 
 // refresh loads the value now with the given load function.
 func (c *cached[T]) refresh(ctx context.Context, load func(context.Context) (T, error)) error {
+	c.loading.Lock()
+	defer c.loading.Unlock()
 	v, err := load(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()

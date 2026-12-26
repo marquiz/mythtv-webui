@@ -24,6 +24,15 @@ type Data interface {
 	Details(ctx context.Context, channelID int, start time.Time) (guide.Details, error)
 }
 
+// Scheduler makes the changes to recording rules.
+type Scheduler interface {
+	Record(ctx context.Context, channelID int, start time.Time, typ guide.RuleType) (guide.WriteReply, error)
+	Skip(ctx context.Context, channelID int, start time.Time) (guide.WriteReply, error)
+	RemoveRule(ctx context.Context, id int) (guide.WriteReply, error)
+	// AddActions fills in the actions allowed for a programme.
+	AddActions(ctx context.Context, d *guide.Details) error
+}
+
 // Config configures the server.
 type Config struct {
 	// Mode is "live" or "replay".
@@ -31,10 +40,11 @@ type Config struct {
 	// NativeURL is the public URL of MythTV's own web app, if any.
 	NativeURL string
 	Data      Data
+	// Scheduler enables writes; without it they are refused.
+	Scheduler Scheduler
 }
 
-// Server serves the API. Writes are not implemented yet, so they are
-// always disabled.
+// Server serves the API.
 type Server struct {
 	cfg Config
 	mux *http.ServeMux
@@ -50,9 +60,9 @@ func New(cfg Config) *Server {
 	s.route("GET", "/api/programmes/{channelId}/{start}", handle(s.details))
 	s.route("GET", "/api/upcoming", handle(s.upcoming))
 
-	s.route("POST", "/api/recordings", s.writesDisabled("record"))
-	s.route("POST", "/api/skips", s.writesDisabled("skip"))
-	s.route("DELETE", "/api/rules/{id}", s.writesDisabled("remove rule"))
+	s.route("POST", "/api/recordings", s.write("record", s.record))
+	s.route("POST", "/api/skips", s.write("skip", s.skip))
+	s.route("DELETE", "/api/rules/{id}", s.write("remove rule", s.removeRule))
 
 	// Anything else under /api is unknown; nothing is forwarded to MythTV.
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -85,12 +95,16 @@ func (s *Server) health(*http.Request) (string, error) {
 }
 
 func (s *Server) mode(*http.Request) (guide.Mode, error) {
-	return guide.Mode{
-		Mode:          s.cfg.Mode,
-		WritesEnabled: false,
-		Actions:       []string{},
-		NativeURL:     s.cfg.NativeURL,
-	}, nil
+	mode := guide.Mode{
+		Mode:      s.cfg.Mode,
+		Actions:   []guide.Action{},
+		NativeURL: s.cfg.NativeURL,
+	}
+	if s.cfg.Scheduler != nil {
+		mode.WritesEnabled = true
+		mode.Actions = guide.AllActions
+	}
+	return mode, nil
 }
 
 func (s *Server) guide(r *http.Request) (guide.GuideReply, error) {
@@ -120,20 +134,20 @@ func (s *Server) details(r *http.Request) (guide.Details, error) {
 	if err != nil {
 		return guide.Details{}, err
 	}
-	return s.cfg.Data.Details(r.Context(), channelID, start)
+	d, err := s.cfg.Data.Details(r.Context(), channelID, start)
+	if err != nil {
+		return guide.Details{}, err
+	}
+	if s.cfg.Scheduler != nil {
+		if err := s.cfg.Scheduler.AddActions(r.Context(), &d); err != nil {
+			return guide.Details{}, err
+		}
+	}
+	return d, nil
 }
 
 func (s *Server) upcoming(*http.Request) (guide.UpcomingReply, error) {
 	return s.cfg.Data.Upcoming()
-}
-
-// writesDisabled answers a write request with 403 and logs the refusal.
-func (s *Server) writesDisabled(action string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		slog.Info("write refused", "action", action, "reason", "writes disabled",
-			"method", r.Method, "path", r.URL.Path)
-		writeError(w, &apiError{status: http.StatusForbidden, msg: "writes are disabled"})
-	}
 }
 
 // timeParam parses an ISO-8601 (RFC 3339) time parameter.
@@ -168,6 +182,9 @@ func toAPIError(err error) *apiError {
 	var ae *apiError
 	if errors.As(err, &ae) {
 		return ae
+	}
+	if errors.Is(err, guide.ErrNotAllowed) {
+		return &apiError{status: http.StatusConflict, msg: "not possible", detail: err.Error()}
 	}
 	if errors.Is(err, guide.ErrNotLoaded) {
 		return &apiError{status: http.StatusServiceUnavailable, msg: "guide data not loaded yet", detail: err.Error()}

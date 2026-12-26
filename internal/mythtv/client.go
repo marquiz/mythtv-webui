@@ -61,7 +61,8 @@ func KindOf(err error) (ErrorKind, bool) {
 	return 0, false
 }
 
-// Client calls the MythTV Services API. It makes only read (GET) calls.
+// Client calls the MythTV Services API. Its exported methods make only read
+// (GET) calls; see WriteClient for writes.
 type Client struct {
 	baseURL *url.URL
 	timeout time.Duration
@@ -136,19 +137,27 @@ func get[T any](ctx context.Context, c *Client, path string, q url.Values) (T, e
 	return out, nil
 }
 
-// GetRaw calls a MythTV read endpoint and returns the raw JSON reply. It is
-// the one place for timeout, headers and error mapping.
+// GetRaw calls a MythTV read endpoint and returns the raw JSON reply.
 func (c *Client) GetRaw(ctx context.Context, path string, q url.Values) ([]byte, error) {
+	return c.do(ctx, http.MethodGet, path, q, nil)
+}
+
+// do calls a MythTV endpoint, with a JSON body if reqBody is set. It is the
+// one place for timeout, headers and error mapping.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, reqBody io.Reader) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
 	u := c.baseURL.JoinPath(path)
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), reqBody)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	if reqBody != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	slog.Debug("mythtv request", "method", req.Method, "path", path, "query", u.RawQuery)
 
 	resp, err := c.http.Do(req)

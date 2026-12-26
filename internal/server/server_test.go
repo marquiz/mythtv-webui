@@ -40,6 +40,17 @@ func (b *mythBackend) requests() []string {
 	return append([]string(nil), b.reqs...)
 }
 
+// settled returns the number of requests once the snapshot's background
+// loading has finished.
+func (b *mythBackend) settled() int {
+	n := -1
+	for n != len(b.requests()) {
+		n = len(b.requests())
+		time.Sleep(50 * time.Millisecond)
+	}
+	return n
+}
+
 func (b *mythBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	b.reqs = append(b.reqs, r.Method+" "+r.URL.Path)
@@ -244,7 +255,7 @@ func TestReadEndpoints(t *testing.T) {
 	}
 
 	// Guide requests are served from memory.
-	before := len(backend.requests())
+	before := backend.settled()
 	do(t, "GET", app.URL+"/api/guide?from=2026-12-25T00:00:00Z&to=2026-12-26T00:00:00Z")
 	if after := len(backend.requests()); after != before {
 		t.Errorf("guide request called MythTV %d times", after-before)
@@ -284,7 +295,7 @@ func TestWritesAndMythTVPathsRefused(t *testing.T) {
 	mt := httptest.NewServer(backend)
 	defer mt.Close()
 	app := testServer(t, mt.URL, time.Second, true)
-	before := len(backend.requests())
+	before := backend.settled()
 
 	for _, tt := range []struct{ method, path string }{
 		{"POST", "/api/recordings"},

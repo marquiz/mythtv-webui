@@ -90,6 +90,70 @@ export interface Details extends Programme {
    */
   statusName?: string;
   ruleType?: RuleType;
+  /**
+   * Actions are the writes allowed for this programme now.
+   */
+  actions: Action[];
+  /**
+   * RuleTitle and RuleUpcoming describe a series rule that can be
+   * removed: its title and its number of upcoming recordings.
+   */
+  ruleTitle?: string;
+  ruleUpcoming?: number /* int */;
+}
+/**
+ * Action is a write that the UI may offer.
+ */
+/**
+ * ActionRecordShowing records one showing.
+ */
+export const ActionRecordShowing = "recordShowing";
+/**
+ * ActionRecordSeries records every showing with the same title.
+ */
+export const ActionRecordSeries = "recordSeries";
+/**
+ * ActionSkip skips one showing of a recurring rule.
+ */
+export const ActionSkip = "skip";
+/**
+ * ActionRemoveRule removes the programme's rule: cancels a single
+ * recording, stops a series or undoes a skip.
+ */
+export const ActionRemoveRule = "removeRule";
+export type Action = typeof ActionRecordShowing | typeof ActionRecordSeries | typeof ActionSkip | typeof ActionRemoveRule;
+/**
+ * RecordRequest asks to record a programme.
+ */
+export interface RecordRequest {
+  channelId: number /* int */;
+  start: string;
+  /**
+   * Type is "single" for this showing, or "all" for the series.
+   */
+  type: RuleType;
+}
+/**
+ * SkipRequest asks to skip one showing.
+ */
+export interface SkipRequest {
+  channelId: number /* int */;
+  start: string;
+}
+/**
+ * WriteReply is the reply to a successful write.
+ */
+export interface WriteReply {
+  /**
+   * Programme is the programme with its new status, if the write was
+   * for one programme.
+   */
+  programme?: Programme;
+  /**
+   * Pending is set if MythTV accepted the write but has not
+   * rescheduled yet.
+   */
+  pending: boolean;
 }
 /**
  * Mode tells the UI what it may do.
@@ -100,7 +164,7 @@ export interface Mode {
    */
   mode: string;
   writesEnabled: boolean;
-  actions: string[];
+  actions: Action[];
   /**
    * NativeURL is the public URL of MythTV's own web app, if configured.
    */

@@ -1,0 +1,207 @@
+package guide
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/marquiz/mythtv-webui/internal/mythtv"
+)
+
+// ErrNotAllowed is returned for a write that does not fit the programme's or
+// the rule's current state.
+var ErrNotAllowed = errors.New("not allowed")
+
+// notAllowed is an ErrNotAllowed with a reason for the user.
+type notAllowed string
+
+func (e notAllowed) Error() string        { return string(e) }
+func (e notAllowed) Is(target error) bool { return target == ErrNotAllowed }
+
+// refreshAttempts is how many times the schedule is reloaded after a write.
+const refreshAttempts = 3
+
+// AllActions are the actions a Scheduler supports.
+var AllActions = []Action{ActionRecordShowing, ActionRecordSeries, ActionSkip, ActionRemoveRule}
+
+// Scheduler makes the changes to MythTV's recording rules that the UI
+// offers, and reloads the snapshot's schedule after each.
+type Scheduler struct {
+	writer mythtv.Writer
+	snap   *Snapshot
+	// wait is the time before each reload of the schedule.
+	wait time.Duration
+	// mu makes writes run one at a time, so that a repeated request sees
+	// the result of the first.
+	mu sync.Mutex
+}
+
+// NewScheduler returns a scheduler that writes with w.
+func NewScheduler(w mythtv.Writer, snap *Snapshot, wait time.Duration) *Scheduler {
+	return &Scheduler{writer: w, snap: snap, wait: wait}
+}
+
+// isRecurring tells whether rules of a type record several showings.
+func isRecurring(typ string) bool {
+	switch typ {
+	case mythtv.RuleTypeAll, mythtv.RuleTypeDaily, mythtv.RuleTypeWeekly, mythtv.RuleTypeOne:
+		return true
+	}
+	return false
+}
+
+// isRemovable tells whether the UI may remove a rule. Search rules are left
+// to the native UI even if they are Record All, as they cannot be recreated
+// here.
+func isRemovable(r mythtv.Rule) bool {
+	switch r.Type {
+	case mythtv.RuleTypeSingle, mythtv.RuleTypeDontRecord:
+		return true
+	case mythtv.RuleTypeAll:
+		return r.SearchType == mythtv.SearchTypeNone
+	}
+	return false
+}
+
+// Record creates a rule for one showing (RuleSingle) or for every showing
+// with the same title (RuleAll).
+func (s *Scheduler) Record(ctx context.Context, channelID int, start time.Time, typ RuleType) (WriteReply, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	mythType := mythtv.RuleTypeSingle
+	if typ == RuleAll {
+		mythType = mythtv.RuleTypeAll
+	}
+	if s.snap.hasEnded(channelID, start) {
+		return WriteReply{}, notAllowed("the programme has ended")
+	}
+	rule, err := s.writer.ProgramRule(ctx, channelID, start)
+	if err != nil {
+		return WriteReply{}, err
+	}
+	if rule.ID != 0 {
+		return WriteReply{}, notAllowed("the programme already has a recording rule")
+	}
+	id, err := s.writer.AddRule(ctx, rule, mythType)
+	if err != nil {
+		return WriteReply{}, err
+	}
+	done := s.refreshUntil(ctx, func(sch schedule) bool {
+		return sch.byKey[newKey(channelID, start)].RuleID == id
+	})
+	return s.programmeReply(channelID, start, done), nil
+}
+
+// Skip creates a don't-record override for one showing of a recurring rule.
+func (s *Scheduler) Skip(ctx context.Context, channelID int, start time.Time) (WriteReply, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.snap.hasEnded(channelID, start) {
+		return WriteReply{}, notAllowed("the programme has ended")
+	}
+	// Without a recurring rule MythTV would create a broken override.
+	rule, err := s.writer.ProgramRule(ctx, channelID, start)
+	if err != nil {
+		return WriteReply{}, err
+	}
+	if rule.ID == 0 || !isRecurring(rule.Type) {
+		return WriteReply{}, notAllowed("the programme is not scheduled by a recurring rule")
+	}
+	if err := s.writer.AddDontRecord(ctx, channelID, start); err != nil {
+		return WriteReply{}, err
+	}
+	done := s.refreshUntil(ctx, func(sch schedule) bool {
+		return sch.byKey[newKey(channelID, start)].RuleID != rule.ID
+	})
+	return s.programmeReply(channelID, start, done), nil
+}
+
+// RemoveRule removes a single, title-based Record All or don't-record rule.
+func (s *Scheduler) RemoveRule(ctx context.Context, id int) (WriteReply, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	rule, err := s.writer.Rule(ctx, id)
+	if err != nil {
+		return WriteReply{}, err
+	}
+	if !isRemovable(rule) {
+		return WriteReply{}, notAllowed("this type of rule can only be changed in MythTV")
+	}
+	if err := s.writer.RemoveRule(ctx, id); err != nil {
+		return WriteReply{}, err
+	}
+	done := s.refreshUntil(ctx, func(sch schedule) bool {
+		for _, p := range sch.list {
+			// A recording in progress goes on without its rule.
+			if p.RuleID == id && p.Status != StatusRecording {
+				return false
+			}
+		}
+		return true
+	})
+	return WriteReply{Pending: !done}, nil
+}
+
+// refreshUntil reloads the schedule until done accepts it, and returns
+// false if it did not within a few attempts.
+func (s *Scheduler) refreshUntil(ctx context.Context, done func(schedule) bool) bool {
+	for range refreshAttempts {
+		time.Sleep(s.wait)
+		if err := s.snap.refreshSchedule(ctx); err != nil {
+			continue
+		}
+		sch, _, _ := s.snap.schedule.get()
+		if done(sch) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Scheduler) programmeReply(channelID int, start time.Time, done bool) WriteReply {
+	reply := WriteReply{Pending: !done}
+	if p, ok := s.snap.find(channelID, start); ok {
+		reply.Programme = &p
+	}
+	return reply
+}
+
+// AddActions fills in the actions allowed for a programme.
+func (s *Scheduler) AddActions(ctx context.Context, d *Details) error {
+	if !d.End.After(s.snap.now()) {
+		return nil
+	}
+	scheduled := d.Status == StatusWillRecord || d.Status == StatusConflict
+	switch d.RuleType {
+	case RuleNone:
+		d.Actions = append(d.Actions, ActionRecordShowing, ActionRecordSeries)
+	case RuleSingle:
+		// Removing the rule would not stop a recording in progress.
+		if d.Status != StatusRecording {
+			d.Actions = append(d.Actions, ActionRemoveRule)
+		}
+	case RuleDontRecord:
+		d.Actions = append(d.Actions, ActionRemoveRule)
+	case RuleAll, RuleDaily, RuleWeekly, RuleOne:
+		if scheduled {
+			d.Actions = append(d.Actions, ActionSkip)
+		}
+	}
+	if d.RuleType != RuleAll {
+		return nil
+	}
+	rule, err := s.writer.Rule(ctx, d.RuleID)
+	if err != nil {
+		return err
+	}
+	if isRemovable(rule) {
+		d.Actions = append(d.Actions, ActionRemoveRule)
+		d.RuleTitle = rule.Title
+		d.RuleUpcoming = s.snap.upcomingCount(d.RuleID)
+	}
+	return nil
+}
