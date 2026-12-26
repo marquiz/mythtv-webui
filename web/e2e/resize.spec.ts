@@ -79,7 +79,7 @@ test('resizing across 600 px keeps the time and channel', async ({ page }) => {
   const grid = page.getByTestId('grid')
   await grid.evaluate((el) => {
     el.scrollLeft += 240 * 3 // three hours later
-    el.scrollTop = 48 * 6
+    el.scrollTop = 64 * 6
   })
   await expect(page).toHaveURL(/t=2026-12-25T21:05/)
   await expect(page).toHaveURL(/ch=1007/) // row 6: Sport Live

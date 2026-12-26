@@ -158,6 +158,7 @@
         data={store.data}
         version={store.version}
         time={selected.getTime()}
+        now={now.getTime()}
         focus={route.ch}
         onFocus={(ch) => router.update({ ch })}
         onOpen={openProgramme}

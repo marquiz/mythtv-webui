@@ -10,7 +10,7 @@ async function gridMetrics(page: Page) {
     const cell = el.querySelector('.cell:not(.short)') as HTMLElement
     return {
       hours: (el.clientWidth - 96) / 240,
-      rows: (el.clientHeight - 32) / 48,
+      rows: (el.clientHeight - 32) / 64,
       cellHeight: cell.getBoundingClientRect().height,
       fontSize: getComputedStyle(cell).fontSize,
     }
@@ -28,9 +28,9 @@ for (const [width, height, hours] of [
     await loaded(page)
     const m = await gridMetrics(page)
     expect(m.hours).toBeGreaterThanOrEqual(hours)
-    expect(m.cellHeight).toBe(48)
+    expect(m.cellHeight).toBe(64)
     expect(m.fontSize).toBe('16px')
-    if (width === 1920) expect(m.rows).toBeGreaterThanOrEqual(18)
+    if (width === 1920) expect(m.rows).toBeGreaterThanOrEqual(15)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
   })
@@ -46,6 +46,24 @@ test('widening adds hours, not size', async ({ page }) => {
   const wide = await gridMetrics(page)
   expect(wide.cellHeight).toBe(narrow.cellHeight)
   expect(wide.fontSize).toBe(narrow.fontSize)
+})
+
+test('entries show the time above the title, coloured by genre', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  await loaded(page)
+  const film = page.locator('[data-programme="1002@2026-12-25T16:00:00Z"]')
+  const news = page.locator('[data-programme="1001@2026-12-25T16:00:00Z"]')
+  await expect(film.locator('.time')).toHaveText('18.00–19.20')
+  await expect(film.locator('.title')).toHaveText('The Snow Queen')
+  const time = (await film.locator('.time').boundingBox())!
+  const title = (await film.locator('.title').boundingBox())!
+  expect(title.y).toBeGreaterThanOrEqual(time.y + time.height)
+
+  await expect(film).toHaveAttribute('data-genre', 'film')
+  await expect(news).toHaveAttribute('data-genre', 'news')
+  const colour = (el: Element) => getComputedStyle(el).backgroundColor
+  expect(await film.evaluate(colour)).not.toBe(await news.evaluate(colour))
 })
 
 test('grid opens at the current time with the now line', async ({ page }) => {

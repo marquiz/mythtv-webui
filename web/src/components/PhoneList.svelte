@@ -9,13 +9,14 @@
   import { formatTime } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
-  const ROW = 88
+  const ROW = 116
 
   let {
     channels,
     data,
     version,
     time,
+    now,
     focus,
     onFocus,
     onOpen,
@@ -25,6 +26,7 @@
     data: GuideData
     version: number
     time: number
+    now: number
     focus: number | null
     onFocus: (ch: number) => void
     onOpen: (p: ProgrammeRef) => void
@@ -82,10 +84,14 @@
   function open(p: Prog) {
     onOpen({ channelId: p.channelId, start: p.start })
   }
+
+  function timeRange(p: Prog): string {
+    return `${formatTime(new Date(p.startMs))}–${formatTime(new Date(p.endMs))}`
+  }
 </script>
 
 <div class="list" bind:this={scroller} bind:clientHeight={viewHeight} onscroll={onScroll} data-testid="phone-list">
-  <div class="spacer" style:height="{channels.length * ROW}px">
+  <div class="spacer" style:height="{channels.length * ROW}px" style:--row="{ROW}px">
     {#each rows as row (row.channel.id)}
       <div class="row" style:transform="translateY({row.index * ROW}px)" data-channel={row.channel.id}>
         <button class="channel" onclick={() => onChannel(row.channel.id)}>
@@ -94,18 +100,32 @@
         </button>
         <div class="progs">
           {#if row.current}
-            <button class="prog current" onclick={() => open(row.current!)} data-testid="current">
-              <span class="time">▶ {formatTime(new Date(row.current.startMs))}–{formatTime(new Date(row.current.endMs))}</span>
-              <span class="title">{row.current.title}</span>
+            <button
+              class={['prog', 'programme', 'current', { airing: row.current.startMs <= now && row.current.endMs > now }]}
+              data-genre={row.current.genre}
+              onclick={() => open(row.current!)}
+              data-testid="current"
+            >
+              <span class="text">
+                <span class="time">▶ {timeRange(row.current)}</span>
+                <span class="title">{row.current.title}</span>
+              </span>
               <StatusIcon status={row.current.status} />
             </button>
           {:else}
             <div class="prog empty">No programme</div>
           {/if}
           {#if row.next}
-            <button class="prog next" onclick={() => open(row.next!)} data-testid="next">
-              <span class="time">{formatTime(new Date(row.next.startMs))}</span>
-              <span class="title">{row.next.title}</span>
+            <button
+              class="prog programme next"
+              data-genre={row.next.genre}
+              onclick={() => open(row.next!)}
+              data-testid="next"
+            >
+              <span class="text">
+                <span class="time">{timeRange(row.next)}</span>
+                <span class="title">{row.next.title}</span>
+              </span>
               <StatusIcon status={row.next.status} />
             </button>
           {:else}
@@ -135,7 +155,8 @@
     left: 0;
     right: 0;
     top: 0;
-    height: 88px;
+    height: var(--row);
+    padding: 1px 0;
     display: flex;
     border-bottom: 1px solid var(--line);
   }
@@ -177,12 +198,9 @@
     flex-direction: column;
   }
   .prog {
-    height: 44px;
-    flex: none;
-    border: none;
-    border-radius: 0;
-    background: none;
-    padding: 0 10px;
+    flex: 1;
+    min-height: 0;
+    padding: 0 10px 0 12px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -193,21 +211,24 @@
   .prog.current {
     font-weight: 600;
   }
-  .prog.next {
-    color: var(--muted);
-  }
   .prog.empty {
     color: var(--muted);
     font-style: italic;
     font-size: 0.9rem;
   }
+  .text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
   .time {
-    flex: none;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .title {
-    flex: 1;
-    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -14,7 +14,7 @@ for (const viewport of [phone, { width: 1280, height: 800 }]) {
     await expect(page).toHaveURL(/#\/channel\?t=2026-12-25T20:00&ch=1003/)
 
     // The programme airing at 20:00 is scrolled to the top, as far as the list scrolls.
-    const airing = view.locator('.prog.airing')
+    const airing = view.locator('.prog.selected')
     await expect(airing).toHaveCount(1)
     const times = (await airing.locator('.time').textContent())!.split('–')
     expect(times[0] <= '20.00' && times[1] > '20.00').toBeTruthy()
@@ -22,7 +22,7 @@ for (const viewport of [phone, { width: 1280, height: 800 }]) {
     await expect
       .poll(() =>
         view.locator('.list').evaluate((el) => {
-          const target = (el.querySelector('.prog.airing') as HTMLElement).offsetTop
+          const target = (el.querySelector('.prog.selected') as HTMLElement).offsetTop
           return el.scrollTop - Math.min(target, el.scrollHeight - el.clientHeight)
         }),
       )
@@ -51,7 +51,7 @@ test('picking the next day lists the next day', async ({ page }) => {
   const tomorrow = await view.locator('.prog .title').allTextContents()
   expect(tomorrow.length).toBeGreaterThan(5)
   expect(tomorrow).not.toEqual(today)
-  await expect(view.locator('.prog.airing')).toHaveCount(1)
+  await expect(view.locator('.prog.selected')).toHaveCount(1)
 })
 
 test("details' Show channel's day opens the channel at the programme", async ({ page }) => {
@@ -61,6 +61,6 @@ test("details' Show channel's day opens the channel at the programme", async ({ 
   await page.getByRole('button', { name: "Show channel's day" }).click()
   const view = page.getByTestId('channel-day')
   await expect(view.getByRole('heading')).toContainText('Aurora Two')
-  await expect(view.locator('.prog.airing .title')).toHaveText('The Snow Queen')
+  await expect(view.locator('.prog.selected .title')).toHaveText('The Snow Queen')
   await expect(page.getByTestId('details')).toHaveCount(0)
 })

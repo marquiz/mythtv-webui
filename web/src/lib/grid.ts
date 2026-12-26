@@ -2,7 +2,7 @@
 // can be unit tested. Time runs from origin at a fixed 4 px per minute.
 
 export const PX_PER_MIN = 4
-export const ROW_HEIGHT = 48
+export const ROW_HEIGHT = 64
 export const CHANNEL_WIDTH = 96
 export const HEADER_HEIGHT = 32
 /** Programmes narrower than this get an extended hit area. */

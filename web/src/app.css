@@ -1,24 +1,39 @@
+/* Dark navy, or cool white, following the system setting. */
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.35;
   color-scheme: light dark;
 
-  --bg: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #5f6368;
-  --line: #dcdfe3;
-  --surface: #f3f4f6;
-  --surface-strong: #e5e7eb;
-  --accent: #1a73e8;
+  --bg: #eef2f8;
+  --fg: #14213a;
+  --muted: #4c5a73;
+  --line: #d0d9e6;
+  --surface: #ffffff;
+  --surface-strong: #dfe7f2;
+  --accent: #1463d8;
   --accent-fg: #ffffff;
-  --now: #d93025;
+  --now: #0a84d6;
+  --error: #c5221f;
   --record: #c5221f;
-  --conflict: #b06000;
-  --skipped: #5f6368;
+  --conflict: #9a5200;
+  --skipped: #4c5a73;
   --stale-bg: #fef7e0;
   --stale-fg: #5f4300;
-  --shadow: 0 2px 12px rgb(0 0 0 / 0.18);
+  --shadow: 0 4px 20px rgb(20 33 58 / 0.2);
+
+  /* Genre colours, mixed into --surface for programme backgrounds. */
+  --genre-none: #93a1b8;
+  --genre-film: #8b5cf6;
+  --genre-entertainment: #ec4899;
+  --genre-news: #2f7df6;
+  --genre-factual: #0fa596;
+  --genre-sports: #6aa80f;
+  --genre-kids: #f59e0b;
+  --genre-culture: #a9744f;
+  --tint: 16%;
+  --tint-airing: 32%;
+  --tint-past: 6%;
 
   /* Touch targets are at least this big. */
   --tap: 44px;
@@ -26,22 +41,73 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17181a;
-    --fg: #e8eaed;
-    --muted: #a0a4a8;
-    --line: #34373b;
-    --surface: #222427;
-    --surface-strong: #2e3135;
-    --accent: #8ab4f8;
-    --accent-fg: #0b1a33;
-    --now: #f28b82;
-    --record: #f28b82;
-    --conflict: #fdd663;
-    --skipped: #a0a4a8;
+    --bg: #081226;
+    --fg: #eaf1fc;
+    --muted: #a3b3cc;
+    --line: #1e2f4d;
+    --surface: #102040;
+    --surface-strong: #1b2f55;
+    --accent: #2f7df6;
+    --accent-fg: #ffffff;
+    --now: #35c4f5;
+    --error: #ff8f87;
+    --record: #ff7a70;
+    --conflict: #ffd166;
+    --skipped: #a3b3cc;
     --stale-bg: #3c2f00;
     --stale-fg: #fde293;
-    --shadow: 0 2px 12px rgb(0 0 0 / 0.6);
+    --shadow: 0 4px 24px rgb(0 0 0 / 0.6);
+
+    --genre-none: #4a5f86;
+    --genre-sports: #84cc16;
+    --genre-factual: #14b8a6;
+    --genre-culture: #c99a6b;
+    --tint: 22%;
+    --tint-airing: 42%;
+    --tint-past: 8%;
   }
+}
+
+/* A programme coloured by genre: a tinted card with a stripe on the left,
+   stronger while airing and faint when over. The transparent border leaves
+   a gap between cards without shrinking the touch target. */
+.programme {
+  --genre: var(--genre-none);
+  --mix: var(--tint);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--genre) var(--mix), var(--surface)) padding-box;
+  box-shadow: inset 4px 0 0 var(--genre);
+}
+.programme.airing {
+  --mix: var(--tint-airing);
+  /* Readable on the stronger tint. */
+  --muted: color-mix(in srgb, var(--fg) 85%, var(--genre));
+}
+.programme.past {
+  --mix: var(--tint-past);
+  color: var(--muted);
+}
+[data-genre='film'] {
+  --genre: var(--genre-film);
+}
+[data-genre='entertainment'] {
+  --genre: var(--genre-entertainment);
+}
+[data-genre='news'] {
+  --genre: var(--genre-news);
+}
+[data-genre='factual'] {
+  --genre: var(--genre-factual);
+}
+[data-genre='sports'] {
+  --genre: var(--genre-sports);
+}
+[data-genre='kids'] {
+  --genre: var(--genre-kids);
+}
+[data-genre='culture'] {
+  --genre: var(--genre-culture);
 }
 
 * {

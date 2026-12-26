@@ -32,7 +32,7 @@ test.describe('phone', () => {
     await page.goto('/#/guide?t=2026-12-25T20:00')
     await loaded(page)
     const list = page.getByTestId('phone-list')
-    await list.evaluate((el) => (el.scrollTop = 600))
+    await list.evaluate((el) => (el.scrollTop = 116 * 7))
     await expect(page).toHaveURL(/ch=1008/) // the channel in focus settles
     const before = { url: page.url(), top: await list.evaluate((el) => el.scrollTop) }
 

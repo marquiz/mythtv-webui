@@ -11,6 +11,7 @@
   import StatusIcon from './StatusIcon.svelte'
   import type { Channel, Details, Mode, Programme, RuleType } from '../lib/api.gen'
   import { ApiError } from '../lib/api'
+  import { genreLabels } from '../lib/genre'
   import { formatDay, formatDuration, formatTime, minutesBetween } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -141,7 +142,11 @@
     </p>
     <p class="facts">
       {#if end}<span>{formatDuration(minutesBetween(start, end))}</span>{/if}
-      {#if details?.category}<span>{details.category}</span>{/if}
+      {#if shown?.genre}
+        <span class="genre" data-genre={shown.genre}>{genreLabels[shown.genre]}</span>
+      {:else if details?.category}
+        <span>{details.category}</span>
+      {/if}
       {#if details?.season || details?.episode}
         <span>
           {#if details.season}S{details.season}{/if}
@@ -188,7 +193,7 @@
     z-index: 40;
   }
   .details {
-    background: var(--bg);
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -277,6 +282,15 @@
     gap: 4px 12px;
     color: var(--muted);
   }
+  .genre::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 3px;
+    background: var(--genre);
+  }
   .status {
     display: flex;
     align-items: center;
@@ -290,7 +304,7 @@
     white-space: pre-line;
   }
   .error {
-    color: var(--now);
+    color: var(--error);
   }
   .actions {
     margin-top: 16px;

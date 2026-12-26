@@ -54,6 +54,8 @@
   } = $props()
 
   const HOUR = 3_600_000
+  /** Cells at least this wide show the end time too. */
+  const RANGE_WIDTH = 110
   const OVERSCAN = HOUR
 
   let scroller: HTMLElement | undefined = $state()
@@ -221,7 +223,7 @@
     onscroll={onScroll}
     data-testid="grid"
   >
-    <div class="canvas" style:width="{CHANNEL_WIDTH + width}px">
+    <div class="canvas" style:width="{CHANNEL_WIDTH + width}px" style:--row="{ROW_HEIGHT}px">
       <div class="head-row" style:height="{HEADER_HEIGHT}px">
         <div class="corner" style:width="{CHANNEL_WIDTH}px"></div>
         <div class="header" style:width="{width}px">
@@ -253,7 +255,12 @@
       <div class="cells" data-testid="cells" style:width="{width}px">
         {#each cells as c (c.p.channelId + '@' + c.p.start)}
           <button
-            class={['cell', { short: c.w < MIN_HIT, past: c.p.endMs <= now }]}
+            class={[
+              'cell',
+              'programme',
+              { short: c.w < MIN_HIT, past: c.p.endMs <= now, airing: c.p.startMs <= now && c.p.endMs > now },
+            ]}
+            data-genre={c.p.genre}
             style:transform="translate({c.x}px, {c.row * ROW_HEIGHT}px)"
             style:width="{Math.max(c.w, 2)}px"
             style:--hit-shift="{(c.w - MIN_HIT) / 2}px"
@@ -262,14 +269,17 @@
             title="{formatTime(new Date(c.p.startMs))} {c.p.title}"
           >
             {#if c.w >= MIN_HIT}
+              <span class="top">
+                <span class="time">
+                  {formatTime(new Date(c.p.startMs))}{#if c.w >= RANGE_WIDTH}–{formatTime(new Date(c.p.endMs))}{/if}
+                </span>
+                <StatusIcon status={c.p.status} />
+              </span>
               <span class="title">{c.p.title}</span>
-              {#if c.w >= 110}
-                <span class="time">{formatTime(new Date(c.p.startMs))}</span>
-              {/if}
             {:else}
               <span class="sr-only">{formatTime(new Date(c.p.startMs))} {c.p.title}</span>
+              <StatusIcon status={c.p.status} />
             {/if}
-            <StatusIcon status={c.p.status} />
           </button>
         {/each}
         {#if dataEndX < width}
@@ -376,7 +386,7 @@
     top: 0;
     left: 0;
     width: 100%;
-    height: 48px;
+    height: var(--row);
     border: none;
     border-bottom: 1px solid var(--line);
     border-radius: 0;
@@ -410,34 +420,25 @@
     position: absolute;
     top: 0;
     left: 0;
-    height: 48px;
+    height: var(--row);
     min-width: 0;
     min-height: 0;
-    border: none;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: var(--bg);
-    padding: 0 6px;
+    padding: 0 6px 0 10px;
     display: flex;
-    align-items: center;
-    gap: 6px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     text-align: left;
     overflow: hidden;
     contain: layout paint;
-  }
-  .cell.past {
-    background: var(--surface);
-    color: var(--muted);
   }
   /* A short cell's hit area: 44 px wide around its centre, above its neighbours. */
   .cell.short {
     z-index: 1;
     padding: 0;
-    justify-content: center;
+    align-items: center;
     overflow: visible;
     contain: layout;
-    background: var(--surface-strong);
   }
   .cell.short::after {
     content: '';
@@ -447,16 +448,23 @@
     left: var(--hit-shift);
     width: 44px;
   }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
   .title {
-    flex: 1;
-    min-width: 0;
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .time {
-    flex: none;
-    font-size: 0.8rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 0.78rem;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }

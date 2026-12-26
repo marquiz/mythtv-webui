@@ -62,12 +62,19 @@
     {#each progs as p (p.start)}
       <li>
         <button
-          class={['prog', { airing: p === airing, past: p.endMs <= now }]}
+          class={[
+            'prog',
+            'programme',
+            { selected: p === airing, airing: p.startMs <= now && p.endMs > now, past: p.endMs <= now },
+          ]}
+          data-genre={p.genre}
           data-start={p.start}
           onclick={() => onOpen({ channelId: p.channelId, start: p.start })}
         >
-          <span class="time">{formatTime(new Date(p.startMs))}–{formatTime(new Date(p.endMs))}</span>
-          <span class="title">{p.title}</span>
+          <span class="text">
+            <span class="time">{formatTime(new Date(p.startMs))}–{formatTime(new Date(p.endMs))}</span>
+            <span class="title">{p.title}</span>
+          </span>
           <StatusIcon status={p.status} />
         </button>
       </li>
@@ -123,32 +130,26 @@
   }
   .prog {
     width: 100%;
-    min-height: 52px;
-    border: none;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: none;
+    min-height: 60px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 12px;
+    padding: 4px 12px 4px 14px;
     text-align: left;
   }
-  .prog.past {
-    color: var(--muted);
+  .prog.selected .title {
+    font-weight: 700;
   }
-  .prog.airing {
-    background: var(--surface-strong);
-    font-weight: 600;
-  }
-  .time {
-    flex: none;
-    font-variant-numeric: tabular-nums;
-    width: 7.5em;
-  }
-  .title {
+  .text {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .time {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .empty {
     padding: 24px 16px;

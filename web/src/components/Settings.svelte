@@ -2,6 +2,7 @@
      backend. -->
 <script lang="ts">
   import type { Channel } from '../lib/api.gen'
+  import { genreLabels } from '../lib/genre'
   import { hidden } from '../lib/hidden.svelte'
 
   let { channels, onBack }: { channels: Channel[]; onBack: () => void } = $props()
@@ -48,6 +49,14 @@
         </li>
       {/each}
     </ul>
+
+    <h3>Programme colours</h3>
+    <ul class="legend" data-testid="legend">
+      {#each Object.entries(genreLabels) as [genre, label] (genre)}
+        <li data-genre={genre}>{label}</li>
+      {/each}
+    </ul>
+    <p class="note">Programmes that the channel sends without a type are grey.</p>
   </div>
 </div>
 
@@ -97,6 +106,18 @@
   }
   li {
     border-bottom: 1px solid var(--line);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .legend li {
+    padding: 6px 12px 6px 14px;
+    border: none;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--genre) var(--tint), var(--surface));
+    box-shadow: inset 4px 0 0 var(--genre);
   }
   .hidden-list li {
     display: flex;
