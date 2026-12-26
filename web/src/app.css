@@ -11,6 +11,9 @@
   --line: #d0d9e6;
   --surface: #ffffff;
   --surface-strong: #dfe7f2;
+  --channel-bg: #1d4482;
+  --channel-fg: #ffffff;
+  --channel-line: #3a5f9b;
   --accent: #1463d8;
   --accent-fg: #ffffff;
   --now: #0a84d6;
@@ -47,6 +50,8 @@
     --line: #1e2f4d;
     --surface: #102040;
     --surface-strong: #1b2f55;
+    --channel-bg: #1f4585;
+    --channel-line: #35609f;
     --accent: #2f7df6;
     --accent-fg: #ffffff;
     --now: #35c4f5;

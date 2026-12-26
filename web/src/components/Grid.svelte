@@ -1,7 +1,8 @@
 <!-- Channels x time grid from 600 px up. The canvas is sized to the whole
      data range at 4 px per minute; only the cells near the viewport (one hour
-     to each side, one row above and below) are rendered, positioned with
-     transforms. The time header and the channel column are sticky. Short
+     to each side, one row above and below) are rendered. A cell's
+     text is sticky, so it stays in view for programmes that started before
+     the visible part. The time header and the channel column are sticky. Short
      programmes get a 44 px hit area, and a chooser when neighbours overlap. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
@@ -261,7 +262,8 @@
               { short: c.w < MIN_HIT, past: c.p.endMs <= now, airing: c.p.startMs <= now && c.p.endMs > now },
             ]}
             data-genre={c.p.genre}
-            style:transform="translate({c.x}px, {c.row * ROW_HEIGHT}px)"
+            style:left="{c.x}px"
+            style:top="{c.row * ROW_HEIGHT}px"
             style:width="{Math.max(c.w, 2)}px"
             style:--hit-shift="{(c.w - MIN_HIT) / 2}px"
             onclick={(e) => clickCell(e, c)}
@@ -269,17 +271,16 @@
             title="{formatTime(new Date(c.p.startMs))} {c.p.title}"
           >
             {#if c.w >= MIN_HIT}
-              <span class="top">
+              <span class="text" style:left="{CHANNEL_WIDTH + 10}px">
                 <span class="time">
                   {formatTime(new Date(c.p.startMs))}{#if c.w >= RANGE_WIDTH}–{formatTime(new Date(c.p.endMs))}{/if}
                 </span>
-                <StatusIcon status={c.p.status} />
+                <span class="title">{c.p.title}</span>
               </span>
-              <span class="title">{c.p.title}</span>
             {:else}
               <span class="sr-only">{formatTime(new Date(c.p.startMs))} {c.p.title}</span>
-              <StatusIcon status={c.p.status} />
             {/if}
+            <StatusIcon status={c.p.status} />
           </button>
         {/each}
         {#if dataEndX < width}
@@ -378,7 +379,8 @@
     position: sticky;
     left: 0;
     z-index: 2;
-    background: var(--surface);
+    background: var(--channel-bg);
+    color: var(--channel-fg);
     border-right: 1px solid var(--line);
   }
   .channel {
@@ -388,7 +390,7 @@
     width: 100%;
     height: var(--row);
     border: none;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--channel-line);
     border-radius: 0;
     background: none;
     padding: 0 6px;
@@ -404,6 +406,7 @@
   }
   .name {
     font-size: 0.8rem;
+    font-weight: 700;
     line-height: 1.1;
     overflow: hidden;
     display: -webkit-box;
@@ -418,25 +421,23 @@
   }
   .cell {
     position: absolute;
-    top: 0;
-    left: 0;
     height: var(--row);
     min-width: 0;
     min-height: 0;
     padding: 0 6px 0 10px;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
     text-align: left;
-    overflow: hidden;
+    overflow: clip;
     contain: layout paint;
   }
   /* A short cell's hit area: 44 px wide around its centre, above its neighbours. */
   .cell.short {
     z-index: 1;
     padding: 0;
-    align-items: center;
+    justify-content: center;
     overflow: visible;
     contain: layout;
   }
@@ -448,11 +449,12 @@
     left: var(--hit-shift);
     width: 44px;
   }
-  .top {
+  .text {
+    position: sticky;
+    min-width: 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
+    flex-direction: column;
+    gap: 2px;
   }
   .title {
     font-weight: 500;

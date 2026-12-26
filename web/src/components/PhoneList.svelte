@@ -165,9 +165,9 @@
     width: 76px;
     height: 100%;
     border: none;
-    border-right: 1px solid var(--line);
     border-radius: 0;
-    background: var(--surface);
+    background: var(--channel-bg);
+    color: var(--channel-fg);
     padding: 4px;
     display: flex;
     flex-direction: column;
@@ -182,7 +182,7 @@
   }
   .name {
     font-size: 0.75rem;
-    color: var(--muted);
+    font-weight: 700;
     line-height: 1.1;
     overflow: hidden;
     display: -webkit-box;

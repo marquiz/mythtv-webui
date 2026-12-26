@@ -66,6 +66,22 @@ test('entries show the time above the title, coloured by genre', async ({ page }
   expect(await film.evaluate(colour)).not.toBe(await news.evaluate(colour))
 })
 
+test('a programme that started before the visible part keeps its text in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/')
+  await loaded(page)
+  // The Snow Queen, 18.00-19.20: scroll its start out of view.
+  const film = page.locator('[data-programme="1002@2026-12-25T16:00:00Z"]')
+  await expect(film).toBeInViewport()
+  await page.getByTestId('grid').evaluate((el) => (el.scrollLeft += 220))
+  const channel = (await page.locator('[data-channel-label="1002"]').boundingBox())!
+  const edge = channel.x + channel.width
+  expect((await film.boundingBox())!.x).toBeLessThan(edge - 50)
+  const title = (await film.locator('.title').boundingBox())!
+  expect(title.x).toBeGreaterThanOrEqual(edge)
+  expect(title.x).toBeLessThan(edge + 20)
+})
+
 test('grid opens at the current time with the now line', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
