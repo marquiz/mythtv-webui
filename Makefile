@@ -2,7 +2,6 @@
 
 GO ?= go
 NPM ?= npm
-HELM ?= helm
 BACKEND_URL ?= http://localhost:6544
 IMAGE ?= ghcr.io/marquiz/mythtv-guide
 TAG ?= dev
@@ -15,8 +14,9 @@ TAG ?= dev
 PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 CHART := charts/mythtv-guide
-# Dependabot does not update this.
-HELM_DOCS ?= $(GO) run github.com/norwoodj/helm-docs/cmd/helm-docs@v1.16.1
+# Versions are in tools/go.mod, apart from the server's own dependencies.
+HELM ?= $(GO) tool -modfile=tools/go.mod helm
+HELM_DOCS ?= $(GO) tool -modfile=tools/go.mod helm-docs
 
 ## build: build the SPA and the server binary (bin/mythtv-guide)
 build: web go

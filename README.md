@@ -7,7 +7,7 @@ browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set.
 
 ## Development
 
-Needs Go 1.26+, Node 26+ and, for the chart, Helm.
+Needs Go 1.26+ and Node 26+. Helm, for the chart, is built from `tools/go.mod`.
 
 | Command | What it does |
 |---|---|
