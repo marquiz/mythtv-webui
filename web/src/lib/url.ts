@@ -81,14 +81,24 @@ export class Router {
   private onChange: (s: ViewState) => void
   /** Set while the open details were opened with a push. */
   private pushedDetails = false
+  /** Set while closing details, until the browser has gone back. */
+  private closing = false
 
   constructor(h: History, onChange: (s: ViewState) => void) {
     this.h = h
     this.onChange = onChange
     this.state = parseHash(h.hash())
     h.onPop(() => {
+      const last = this.state
       this.state = parseHash(h.hash())
+      if (this.pushedDetails && last.p && !this.state.p && last.view === this.state.view) {
+        // The view may have been scrolled since the details were opened,
+        // so keep its place instead of the older one in this entry.
+        this.state = { ...last, p: null }
+        h.replace(formatHash(this.state))
+      }
       this.pushedDetails = false
+      this.closing = false
       this.onChange(this.state)
     })
   }
@@ -119,10 +129,10 @@ export class Router {
   }
 
   closeDetails() {
-    if (this.state.p === null) return
+    if (this.state.p === null || this.closing) return
     if (this.pushedDetails) {
       // Going back fires a pop, which updates the state.
-      this.pushedDetails = false
+      this.closing = true
       this.h.back()
     } else {
       this.set({ ...this.state, p: null }, false)

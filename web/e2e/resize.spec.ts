@@ -63,13 +63,35 @@ test('resizing across 1024 px keeps the grid scroll position and open details', 
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByTestId('details')).toHaveAttribute('data-placement', 'side')
   expect(await gridState(page)).toEqual(before)
-  // Closing returns to the guide at the same time (the click's scroll may
-  // have moved it by a few minutes).
+  // Closing leaves the grid where it is.
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('details')).toHaveCount(0)
   await expect(page).not.toHaveURL(/p=/)
-  await expect(page).toHaveURL(/t=2026-12-25T21:0\d/)
+  await page.waitForTimeout(400) // longer than a scroll takes to settle
+  expect(await gridState(page)).toEqual(before)
 })
+
+for (const how of ['Close button', 'browser back']) {
+  test(`closing details keeps a grid scrolled meanwhile (${how})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/#/guide?t=${at2100}`)
+    await loaded(page)
+    await page.locator('[data-testid="cells"] .cell:not(.short)').nth(5).click()
+    await expect(page.getByTestId('details')).toHaveAttribute('data-placement', 'side')
+    await page.getByTestId('grid').evaluate((el) => {
+      el.scrollLeft += 240 * 3 // three hours later
+      el.scrollTop = 64 * 6
+    })
+    await expect(page).toHaveURL(/t=2026-12-26T00:.*ch=1007/)
+    const before = await gridState(page)
+    if (how === 'browser back') await page.goBack()
+    else await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.getByTestId('details')).toHaveCount(0)
+    await page.waitForTimeout(400)
+    expect(await gridState(page)).toEqual(before)
+    await expect(page).toHaveURL(/t=2026-12-26T00:.*ch=1007/)
+  })
+}
 
 test('resizing across 600 px keeps the time and channel', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 })

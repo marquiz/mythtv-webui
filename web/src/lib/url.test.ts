@@ -99,6 +99,17 @@ describe('Router', () => {
     expect(h.entries[0]).toBe(start)
   })
 
+  it('keeps the place scrolled to while details were open', () => {
+    const h = new FakeHistory(start)
+    const r = new Router(h, () => {})
+    r.openDetails(p)
+    r.update({ t: parseLocalMinute('2026-12-25T23:00'), ch: 7 })
+    r.closeDetails()
+    expect(h.index).toBe(0)
+    expect(h.entries[0]).toBe('#/guide?t=2026-12-25T23:00&ch=7')
+    expect(formatHash(r.state)).toBe(h.entries[0])
+  })
+
   it('replaces the entry while scrubbing', () => {
     const h = new FakeHistory(start)
     const changes: ViewState[] = []
