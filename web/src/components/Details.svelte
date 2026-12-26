@@ -23,6 +23,7 @@
     placement,
     load,
     onClose,
+    onShowInGuide,
     onChannelDay,
   }: {
     programme: ProgrammeRef
@@ -33,6 +34,8 @@
     placement: Placement
     load: (channelId: number, start: string) => Promise<Details>
     onClose: () => void
+    /** Set outside the guide view. */
+    onShowInGuide?: (p: ProgrammeRef) => void
     onChannelDay: (p: ProgrammeRef) => void
   } = $props()
 
@@ -179,6 +182,9 @@
     <div class="actions">
       {#if !mode?.writesEnabled}
         <p class="disabled" data-testid="scheduling-disabled">Scheduling disabled</p>
+      {/if}
+      {#if onShowInGuide}
+        <button onclick={() => onShowInGuide(programme)}>Show in guide</button>
       {/if}
       <button onclick={() => onChannelDay(programme)}>Show channel's day</button>
     </div>

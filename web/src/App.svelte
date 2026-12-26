@@ -8,12 +8,14 @@
   import Details from './components/Details.svelte'
   import ChannelDay from './components/ChannelDay.svelte'
   import Settings from './components/Settings.svelte'
+  import Upcoming from './components/Upcoming.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
   import { describeFreshness, Refresher } from './lib/refresh'
   import { addDays, dayStart, formatDay, formatTime } from './lib/time'
-  import type { Channel } from './lib/api.gen'
+  import { notEnded } from './lib/upcoming'
+  import type { Channel, Programme } from './lib/api.gen'
 
   const router = new Router(browserHistory(), (s) => (route = s))
   let route = $state<ViewState>(router.state)
@@ -85,10 +87,36 @@
     if (loaded) store.ensureDay(selected)
   })
 
+  const conflictCount = $derived(notEnded(store.upcoming?.conflicts ?? [], now.getTime()).length)
+
+  /** The open programme as known from the guide or the upcoming list. */
+  const known = $derived.by((): Programme | undefined => {
+    store.version
+    const ref = route.p
+    if (!ref) return undefined
+    const listed = [...(store.upcoming?.recordings ?? []), ...(store.upcoming?.conflicts ?? [])]
+    return (
+      store.data.find(ref.channelId, ref.start) ??
+      listed.find((p) => p.channelId === ref.channelId && p.start === ref.start)
+    )
+  })
+
+  /** Moves to a time; from the views without a time axis, to the guide. */
+  function goToTime(t: Date | null) {
+    if (route.view === 'upcoming' || route.view === 'settings') router.go({ view: 'guide', t })
+    else router.update({ t })
+  }
+
+  function showInGuide(p: ProgrammeRef) {
+    // The URL has whole minutes: round up, so the programme is on at t.
+    const t = new Date(Math.ceil(Date.parse(p.start) / 60_000) * 60_000)
+    router.go({ view: 'guide', ch: p.channelId, t })
+  }
+
   function selectDay(day: Date) {
     const base = route.t ?? now
     const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), base.getHours(), base.getMinutes())
-    router.update({ t })
+    goToTime(t)
   }
 
   function selectTime(hhmm: string) {
@@ -96,7 +124,7 @@
     if (!m) return
     const t = new Date(selected)
     t.setHours(Number(m[1]), Number(m[2]), 0, 0)
-    router.update({ t })
+    goToTime(t)
   }
 
   function scrubTo(t: Date, done: boolean) {
@@ -126,8 +154,10 @@
     replay={store.mode?.mode === 'replay'}
     {freshness}
     onDay={selectDay}
-    onNow={() => router.update({ t: null })}
+    onNow={() => goToTime(null)}
     onTime={selectTime}
+    {conflictCount}
+    view={route.view}
     onUpcoming={() => router.go({ view: 'upcoming' })}
     onSettings={() => router.go({ view: 'settings' })}
     onHome={() => router.go({ view: 'guide' })}
@@ -193,7 +223,13 @@
         onBack={() => router.go({ view: 'guide' })}
       />
     {:else if route.view === 'upcoming'}
-      <p class="placeholder">Upcoming recordings are not available yet.</p>
+      <Upcoming
+        upcoming={store.upcoming}
+        failed={store.refreshError !== null}
+        channels={store.version >= 0 ? store.data.channels : []}
+        now={now.getTime()}
+        onOpen={openProgramme}
+      />
     {:else if route.view === 'settings'}
       <Settings
         channels={store.version >= 0 ? store.data.channels : []}
@@ -205,12 +241,13 @@
     {#if route.p && loaded}
       <Details
         programme={route.p}
-        known={store.version >= 0 ? store.data.find(route.p.channelId, route.p.start) : undefined}
+        {known}
         channel={store.data.channels.find((c) => c.id === route.p?.channelId)}
         mode={store.mode}
         {placement}
         load={(ch, start) => store.getDetails(ch, start)}
         onClose={() => router.closeDetails()}
+        onShowInGuide={route.view === 'guide' ? undefined : showInGuide}
         onChannelDay={(p) => router.go({ view: 'channel', ch: p.channelId, t: new Date(p.start) })}
       />
     {/if}
@@ -259,8 +296,7 @@
     text-align: center;
   }
   .error,
-  .loading,
-  .placeholder {
+  .loading {
     padding: 24px 16px;
     margin: 0;
   }

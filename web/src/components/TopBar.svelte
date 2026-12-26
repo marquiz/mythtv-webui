@@ -3,12 +3,15 @@
 <script lang="ts">
   import { dayKey, formatDay } from '../lib/time'
   import type { Freshness } from '../lib/refresh'
+  import type { View } from '../lib/url'
 
   let {
     selected,
     days,
     replay,
     freshness,
+    conflictCount,
+    view,
     onDay,
     onNow,
     onTime,
@@ -20,6 +23,8 @@
     days: Date[]
     replay: boolean
     freshness: Freshness
+    conflictCount: number
+    view: View
     onDay: (day: Date) => void
     onNow: () => void
     onTime: (hhmm: string) => void
@@ -62,7 +67,13 @@
       <span class="badge" title="Showing saved data, moved to today">Replay</span>
     {/if}
     <span class={['freshness', { stale: freshness.stale }]}>{freshness.label}</span>
-    <button class="upcoming" onclick={onUpcoming}>Upcoming</button>
+    <button class="upcoming" onclick={onUpcoming} aria-current={view === 'upcoming' ? 'page' : undefined}>
+      Upcoming
+      {#if conflictCount > 0}
+        <span class="count" data-testid="conflict-count">{conflictCount}</span>
+        <span class="sr-only">{conflictCount === 1 ? 'conflict' : 'conflicts'}</span>
+      {/if}
+    </button>
     <button class="settings" onclick={onSettings} aria-label="Settings">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -168,6 +179,24 @@
   }
   .freshness.stale {
     color: var(--stale-fg);
+  }
+  .upcoming {
+    position: relative;
+    flex: none;
+  }
+  .upcoming[aria-current] {
+    border-color: var(--accent);
+  }
+  .count {
+    display: inline-block;
+    min-width: 20px;
+    margin-left: 2px;
+    border-radius: 10px;
+    background: var(--conflict);
+    color: var(--bg);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 20px;
   }
   .now {
     font-weight: 600;

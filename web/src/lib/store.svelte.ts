@@ -1,8 +1,8 @@
 // The app's reactive state around GuideData. Components read `version` to
 // re-render when the guide data changes.
 
-import { ApiError, getDetails, getGuide, getMode } from './api'
-import type { Details, Mode } from './api.gen'
+import { ApiError, getDetails, getGuide, getMode, getUpcoming } from './api'
+import type { Details, Mode, UpcomingReply } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
 import { GuideLoader } from './loader'
 import { dayKey } from './time'
@@ -13,6 +13,7 @@ export class Store {
   /** Bumped on every change of data. */
   version = $state(0)
   mode = $state<Mode | null>(null)
+  upcoming = $state<UpcomingReply | null>(null)
   /** Error of the first load, shown as a full-page error. */
   loadError = $state<ApiError | null>(null)
   /** Error of the last refresh; the last data stays visible. */
@@ -26,6 +27,7 @@ export class Store {
   /** Loads the mode and the guide, the day in view first. */
   async start(viewDay: Date) {
     this.loadError = null
+    this.loadUpcoming().catch((e) => (this.refreshError = e))
     try {
       this.mode = await getMode()
       await this.loader.loadAll(viewDay, new Date())
@@ -39,9 +41,13 @@ export class Store {
     this.loader.loadAll(viewDay, new Date()).catch(() => {})
   }
 
-  /** Reloads the day in view. */
+  private async loadUpcoming() {
+    this.upcoming = await getUpcoming()
+  }
+
+  /** Reloads the day in view and the upcoming list. */
   async refresh(viewDay: Date) {
-    await this.loader.loadDay(dayKey(viewDay), true)
+    await Promise.all([this.loader.loadDay(dayKey(viewDay), true), this.loadUpcoming()])
     this.clearDetails()
   }
 
