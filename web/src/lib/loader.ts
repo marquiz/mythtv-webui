@@ -35,6 +35,12 @@ export class GuideLoader {
     return p
   }
 
+  /** Reloads one day with a request made after this call. */
+  async reloadDay(day: string): Promise<void> {
+    await this.inflight.get(day)?.catch(() => {})
+    await this.loadDay(day, true)
+  }
+
   /**
    * Loads the day in view, then every other day of the guide data. Errors
    * of the day in view are thrown; later days are retried on the next call.

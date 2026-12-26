@@ -136,6 +136,10 @@
     }
   }
 
+  function retryChange() {
+    if (store.notice?.retry) store.change(store.notice.retry, selected)
+  }
+
   function openProgramme(p: ProgrammeRef) {
     router.openDetails(p)
   }
@@ -167,6 +171,16 @@
     <div class="stale" role="status">
       <span>{freshness.label}</span>
       <button onclick={() => refresher.run()}>Retry</button>
+    </div>
+  {/if}
+
+  {#if store.notice}
+    <div class="notice" role={store.notice.retry ? 'alert' : 'status'} data-testid="notice">
+      <span>{store.notice.text}</span>
+      {#if store.notice.retry}
+        <button onclick={retryChange}>Retry</button>
+      {/if}
+      <button onclick={() => (store.notice = null)}>Dismiss</button>
     </div>
   {/if}
 
@@ -245,6 +259,9 @@
         channel={store.data.channels.find((c) => c.id === route.p?.channelId)}
         mode={store.mode}
         {placement}
+        version={store.detailsVersion}
+        changing={store.changing}
+        onChange={(c) => store.change(c, selected)}
         load={(ch, start) => store.getDetails(ch, start)}
         onClose={() => router.closeDetails()}
         onShowInGuide={route.view === 'guide' ? undefined : showInGuide}
@@ -286,6 +303,30 @@
     padding: 2px 8px;
     background: var(--stale-bg);
     color: var(--stale-fg);
+  }
+  /* A toast above the details sheet. */
+  .notice {
+    position: fixed;
+    left: 50%;
+    top: 8px;
+    translate: -50% 0;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    z-index: 50;
+  }
+  .notice span {
+    overflow-wrap: anywhere;
+  }
+  .notice button {
+    flex: none;
   }
   .edge {
     flex: none;

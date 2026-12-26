@@ -1,11 +1,38 @@
 // The app's reactive state around GuideData. Components read `version` to
 // re-render when the guide data changes.
 
-import { ApiError, getDetails, getGuide, getMode, getUpcoming } from './api'
-import type { Details, Mode, UpcomingReply } from './api.gen'
+import { ApiError, deleteRule, getDetails, getGuide, getMode, getUpcoming, postRecording, postSkip } from './api'
+import type { Details, Mode, UpcomingReply, WriteReply } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
 import { GuideLoader } from './loader'
 import { dayKey } from './time'
+
+/** A change to the recording schedule. */
+export type Change =
+  | { kind: 'recordShowing' | 'recordSeries' | 'skip'; channelId: number; start: string }
+  | { kind: 'removeRule'; ruleId: number }
+
+/** The message shown after a change. Failed changes can be retried. */
+export interface Notice {
+  text: string
+  retry?: Change
+}
+
+/** Reload again this long after a change that MythTV had not applied yet. */
+const PENDING_RELOAD = 65_000
+
+function send(c: Change): Promise<WriteReply> {
+  switch (c.kind) {
+    case 'recordShowing':
+      return postRecording(c.channelId, c.start, 'single')
+    case 'recordSeries':
+      return postRecording(c.channelId, c.start, 'all')
+    case 'skip':
+      return postSkip(c.channelId, c.start)
+    case 'removeRule':
+      return deleteRule(c.ruleId)
+  }
+}
 
 export class Store {
   data = new GuideData()
@@ -18,6 +45,11 @@ export class Store {
   loadError = $state<ApiError | null>(null)
   /** Error of the last refresh; the last data stays visible. */
   refreshError = $state<unknown | null>(null)
+  /** The change being made; only one is made at a time. */
+  changing = $state<Change | null>(null)
+  notice = $state<Notice | null>(null)
+  /** Bumped when open details should be fetched again. */
+  detailsVersion = $state(0)
   private details = new Map<string, Details>()
 
   constructor() {
@@ -49,6 +81,49 @@ export class Store {
   async refresh(viewDay: Date) {
     await Promise.all([this.loader.loadDay(dayKey(viewDay), true), this.loadUpcoming()])
     this.clearDetails()
+  }
+
+  /** Makes a change, then reloads what it may affect. */
+  async change(c: Change, viewDay: Date) {
+    if (this.changing) return
+    this.changing = c
+    this.notice = null
+    try {
+      const reply = await send(c)
+      if (reply.pending) {
+        this.notice = { text: 'Saved. MythTV is still updating its schedule.' }
+        setTimeout(() => this.reloadSchedule(viewDay).catch(() => {}), PENDING_RELOAD)
+      }
+    } catch (e) {
+      const err = e instanceof ApiError ? e : new ApiError(0, String(e))
+      this.notice = { text: `Not saved: ${err.detail || err.message}`, retry: c }
+      this.changing = null
+      // The schedule has changed elsewhere: show its current state.
+      if (err.status === 409) this.reloadSchedule(viewDay).catch(() => {})
+      return
+    }
+    try {
+      await this.reloadSchedule(viewDay)
+    } catch (e) {
+      this.refreshError = e
+    } finally {
+      this.changing = null
+    }
+  }
+
+  /** Reloads every status: the day in view first, the others after it. */
+  private async reloadSchedule(viewDay: Date) {
+    const view = dayKey(viewDay)
+    await Promise.all([this.loader.reloadDay(view), this.loadUpcoming()])
+    this.clearDetails()
+    this.detailsVersion++
+    this.reloadOtherDays(view).catch(() => {})
+  }
+
+  private async reloadOtherDays(view: string) {
+    for (const day of [...this.data.loadedDays]) {
+      if (day !== view) await this.loader.reloadDay(day)
+    }
   }
 
   /** Returns a programme's details, fetched once when first opened. */

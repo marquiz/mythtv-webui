@@ -9,10 +9,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import StatusIcon from './StatusIcon.svelte'
-  import type { Channel, Details, Mode, Programme, RuleType } from '../lib/api.gen'
+  import type { Action, Channel, Details, Mode, Programme, RuleType } from '../lib/api.gen'
   import { ApiError } from '../lib/api'
   import { genreLabels } from '../lib/genre'
   import { formatDay, formatDuration, formatTime, minutesBetween } from '../lib/time'
+  import type { Change } from '../lib/store.svelte'
   import type { ProgrammeRef } from '../lib/url'
 
   let {
@@ -21,7 +22,10 @@
     channel,
     mode,
     placement,
+    version,
+    changing,
     load,
+    onChange,
     onClose,
     onShowInGuide,
     onChannelDay,
@@ -32,7 +36,12 @@
     channel: Channel | undefined
     mode: Mode | null
     placement: Placement
+    /** Changes when the details should be fetched again. */
+    version: number
+    /** The change being made to the schedule, if any. */
+    changing: Change | null
     load: (channelId: number, start: string) => Promise<Details>
+    onChange: (c: Change) => void
     onClose: () => void
     /** Set outside the guide view. */
     onShowInGuide?: (p: ProgrammeRef) => void
@@ -68,11 +77,61 @@
     }
   }
 
-  // (Re)load when the programme changes.
+  // (Re)load when the programme changes, and in place on a new version.
+  let shownRef: ProgrammeRef | null = null
   $effect(() => {
-    details = null
+    version
+    if (shownRef !== programme) {
+      shownRef = programme
+      details = null
+      confirming = false
+    }
     fetchDetails(programme)
   })
+
+  /** Asking for confirmation before removing a series rule. */
+  let confirming = $state(false)
+
+  const removeLabels: Partial<Record<RuleType, string>> = {
+    single: 'Cancel recording',
+    all: 'Stop recording series',
+    dontRecord: 'Record this showing again',
+  }
+
+  const actions = $derived<Action[]>(mode?.writesEnabled ? (details?.actions ?? []) : [])
+  /** The title as MythTV matches it, with the rating. */
+  const fullTitle = $derived(shown ? shown.title + (shown.rating ? ` (${shown.rating})` : '') : '')
+
+  // The native guide opens its rule editor for a programme.
+  const nativeRuleUrl = $derived.by((): string => {
+    if (!mode?.nativeUrl || !details?.ruleType || details.actions.includes('removeRule')) return ''
+    const q = new URLSearchParams({
+      Chanid: String(programme.channelId),
+      StartTime: programme.start,
+      Schedule: '1',
+    })
+    return `${mode.nativeUrl.replace(/\/$/, '')}/dashboard/program-guide?${q}`
+  })
+
+  function change(kind: 'recordShowing' | 'recordSeries' | 'skip') {
+    onChange({ kind, channelId: programme.channelId, start: programme.start })
+  }
+
+  function removeRule() {
+    if (!details?.ruleId) return
+    if (details.ruleType === 'all' && !confirming) {
+      confirming = true
+      return
+    }
+    confirming = false
+    onChange({ kind: 'removeRule', ruleId: details.ruleId })
+  }
+
+  function upcomingText(n: number): string {
+    if (n === 0) return 'It has no upcoming recordings.'
+    if (n === 1) return '1 upcoming recording will be cancelled.'
+    return `${n} upcoming recordings will be cancelled.`
+  }
 
   onMount(() => closeButton?.focus())
 
@@ -102,6 +161,11 @@
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
+
+{#snippet label(kind: Action, text: string)}
+  {#if changing?.kind === kind}<span class="spinner" aria-hidden="true"></span>{/if}
+  {text}
+{/snippet}
 
 {#if placement !== 'side'}
   <div class="backdrop" onclick={onClose} aria-hidden="true"></div>
@@ -182,6 +246,40 @@
     <div class="actions">
       {#if !mode?.writesEnabled}
         <p class="disabled" data-testid="scheduling-disabled">Scheduling disabled</p>
+      {/if}
+      {#if confirming && details}
+        <div class="confirm" role="alertdialog" aria-labelledby="confirm-text" data-testid="confirm">
+          <p id="confirm-text">
+            Stop recording every showing of “{details.ruleTitle}”? {upcomingText(details.ruleUpcoming ?? 0)}
+          </p>
+          <button class="primary" onclick={removeRule}>Stop recording series</button>
+          <button onclick={() => (confirming = false)}>Keep</button>
+        </div>
+      {:else}
+        {#if actions.includes('recordShowing')}
+          <button class="primary" disabled={changing !== null} onclick={() => change('recordShowing')}>
+            {@render label('recordShowing', 'Record this showing')}
+          </button>
+        {/if}
+        {#if actions.includes('recordSeries')}
+          <button disabled={changing !== null} onclick={() => change('recordSeries')}>
+            {@render label('recordSeries', 'Record series')}
+          </button>
+          <p class="note">Matches by title: every showing of “{fullTitle}” on any channel.</p>
+        {/if}
+        {#if actions.includes('skip')}
+          <button disabled={changing !== null} onclick={() => change('skip')}>
+            {@render label('skip', "Don't record this showing")}
+          </button>
+        {/if}
+        {#if actions.includes('removeRule') && details?.ruleType}
+          <button disabled={changing !== null} onclick={removeRule}>
+            {@render label('removeRule', removeLabels[details.ruleType] ?? 'Remove rule')}
+          </button>
+        {/if}
+      {/if}
+      {#if nativeRuleUrl}
+        <a class="button" href={nativeRuleUrl} target="_blank" rel="noopener">Open the rule in MythTV</a>
       {/if}
       {#if onShowInGuide}
         <button onclick={() => onShowInGuide(programme)}>Show in guide</button>
@@ -317,6 +415,48 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .note {
+    margin: -2px 0 4px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--error);
+    border-radius: 8px;
+  }
+  .confirm p {
+    margin: 0;
+  }
+  .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    vertical-align: -2px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
   }
   .disabled {
     color: var(--muted);
