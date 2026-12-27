@@ -5,6 +5,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/marquiz/mythtv-webui/internal/guide"
 )
 
 // config is read from the environment.
@@ -20,6 +22,8 @@ type config struct {
 	nativeURL       string
 	backendTimeout  time.Duration
 	listenAddr      string
+	// options tells where the UI shows the recording options.
+	options guide.OptionLayout
 }
 
 func configFromEnv() (config, error) {
@@ -53,6 +57,10 @@ func configFromEnv() (config, error) {
 	}
 	if cfg.backendTimeout, err = durationEnv("BACKEND_TIMEOUT", 8*time.Second); err != nil {
 		return cfg, err
+	}
+	cfg.options, err = guide.ParseOptionLayout(os.Getenv("RECORDING_OPTIONS_MAIN"), os.Getenv("RECORDING_OPTIONS_MORE"))
+	if err != nil {
+		return cfg, fmt.Errorf("RECORDING_OPTIONS_MAIN and RECORDING_OPTIONS_MORE: %w", err)
 	}
 	return cfg, nil
 }

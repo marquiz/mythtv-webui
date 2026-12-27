@@ -111,8 +111,83 @@ const (
 type RecordRequest struct {
 	ChannelID int       `json:"channelId"`
 	Start     time.Time `json:"start"`
-	// Type is "single" for this showing, or "all" for the series.
+	// Type is "single" for this showing, "all" for the series, or "one"
+	// for one showing of the series.
 	Type RuleType `json:"type"`
+	// Options differ from the template's; the others are left out.
+	Options RecordingOptions `json:"options,omitzero"`
+}
+
+// Option is the name of a recording option in the configuration.
+type Option string
+
+const (
+	OptionGroup       Option = "group"
+	OptionThisChannel Option = "thisChannel"
+	OptionThisTime    Option = "thisTime"
+	// OptionThisWeekday is this weekday and time.
+	OptionThisWeekday Option = "thisWeekday"
+	OptionThisEpisode Option = "thisEpisode"
+	// OptionOneShowing records just one showing of a series.
+	OptionOneShowing Option = "oneShowing"
+	OptionRepeats    Option = "repeats"
+	OptionKeepAtMost Option = "keepAtMost"
+	OptionStartEarly Option = "startEarly"
+	OptionEndLate    Option = "endLate"
+	OptionPriority   Option = "priority"
+	OptionAutoExpire Option = "autoExpire"
+	// OptionCustomRule is the link to the form for custom rules.
+	OptionCustomRule Option = "customRule"
+)
+
+// Repeats is how a series recognises a repeat, which it does not record.
+type Repeats string
+
+const (
+	RepeatsNone                    Repeats = "none"
+	RepeatsSubtitle                Repeats = "subtitle"
+	RepeatsDescription             Repeats = "description"
+	RepeatsSubtitleAndDescription  Repeats = "subtitleAndDescription"
+	RepeatsSubtitleThenDescription Repeats = "subtitleThenDescription"
+)
+
+// RecordingOptions are the settings of a new rule that the user can choose.
+type RecordingOptions struct {
+	// Group is the recording group.
+	Group *string `json:"group,omitempty"`
+
+	// These limit which showings of a series are recorded.
+	ThisChannel *bool `json:"thisChannel,omitempty"`
+	ThisTime    *bool `json:"thisTime,omitempty"`
+	ThisWeekday *bool `json:"thisWeekday,omitempty"`
+	ThisEpisode *bool `json:"thisEpisode,omitempty"`
+
+	Repeats *Repeats `json:"repeats,omitempty"`
+	// KeepAtMost is the number of recordings kept of a series, 0 for all.
+	KeepAtMost *int `json:"keepAtMost,omitempty"`
+
+	// StartEarly and EndLate are in minutes.
+	StartEarly *int `json:"startEarly,omitempty"`
+	EndLate    *int `json:"endLate,omitempty"`
+	Priority   *int `json:"priority,omitempty"`
+	// AutoExpire allows deleting the recording when the disk is full.
+	AutoExpire *bool `json:"autoExpire,omitempty"`
+}
+
+// OptionsReply has what the UI needs to offer the recording options.
+type OptionsReply struct {
+	Groups []string `json:"groups"`
+	// Defaults are the options as set in MythTV's template.
+	Defaults RecordingOptions `json:"defaults"`
+}
+
+// OptionLayout tells where the UI shows the options. Those in neither list
+// are hidden.
+type OptionLayout struct {
+	// Main are always visible.
+	Main []Option `json:"main"`
+	// More are under "More options".
+	More []Option `json:"more"`
 }
 
 // SkipRequest asks to skip one showing.
@@ -139,6 +214,8 @@ type Mode struct {
 	Actions       []Action `json:"actions"`
 	// NativeURL is the public URL of MythTV's own web app, if configured.
 	NativeURL string `json:"nativeUrl,omitempty"`
+	// Options tells where to show the recording options.
+	Options OptionLayout `json:"options"`
 }
 
 // Freshness says when data was last loaded from MythTV.

@@ -129,9 +129,104 @@ export interface RecordRequest {
   channelId: number /* int */;
   start: string;
   /**
-   * Type is "single" for this showing, or "all" for the series.
+   * Type is "single" for this showing, "all" for the series, or "one"
+   * for one showing of the series.
    */
   type: RuleType;
+  /**
+   * Options differ from the template's; the others are left out.
+   */
+  options?: RecordingOptions;
+}
+/**
+ * Option is the name of a recording option in the configuration.
+ */
+export const OptionGroup = "group";
+export const OptionThisChannel = "thisChannel";
+export const OptionThisTime = "thisTime";
+/**
+ * OptionThisWeekday is this weekday and time.
+ */
+export const OptionThisWeekday = "thisWeekday";
+export const OptionThisEpisode = "thisEpisode";
+/**
+ * OptionOneShowing records just one showing of a series.
+ */
+export const OptionOneShowing = "oneShowing";
+export const OptionRepeats = "repeats";
+export const OptionKeepAtMost = "keepAtMost";
+export const OptionStartEarly = "startEarly";
+export const OptionEndLate = "endLate";
+export const OptionPriority = "priority";
+export const OptionAutoExpire = "autoExpire";
+/**
+ * OptionCustomRule is the link to the form for custom rules.
+ */
+export const OptionCustomRule = "customRule";
+export type Option = typeof OptionGroup | typeof OptionThisChannel | typeof OptionThisTime | typeof OptionThisWeekday | typeof OptionThisEpisode | typeof OptionOneShowing | typeof OptionRepeats | typeof OptionKeepAtMost | typeof OptionStartEarly | typeof OptionEndLate | typeof OptionPriority | typeof OptionAutoExpire | typeof OptionCustomRule;
+/**
+ * Repeats is how a series recognises a repeat, which it does not record.
+ */
+export const RepeatsNone = "none";
+export const RepeatsSubtitle = "subtitle";
+export const RepeatsDescription = "description";
+export const RepeatsSubtitleAndDescription = "subtitleAndDescription";
+export const RepeatsSubtitleThenDescription = "subtitleThenDescription";
+export type Repeats = typeof RepeatsNone | typeof RepeatsSubtitle | typeof RepeatsDescription | typeof RepeatsSubtitleAndDescription | typeof RepeatsSubtitleThenDescription;
+/**
+ * RecordingOptions are the settings of a new rule that the user can choose.
+ */
+export interface RecordingOptions {
+  /**
+   * Group is the recording group.
+   */
+  group?: string;
+  /**
+   * These limit which showings of a series are recorded.
+   */
+  thisChannel?: boolean;
+  thisTime?: boolean;
+  thisWeekday?: boolean;
+  thisEpisode?: boolean;
+  repeats?: Repeats;
+  /**
+   * KeepAtMost is the number of recordings kept of a series, 0 for all.
+   */
+  keepAtMost?: number /* int */;
+  /**
+   * StartEarly and EndLate are in minutes.
+   */
+  startEarly?: number /* int */;
+  endLate?: number /* int */;
+  priority?: number /* int */;
+  /**
+   * AutoExpire allows deleting the recording when the disk is full.
+   */
+  autoExpire?: boolean;
+}
+/**
+ * OptionsReply has what the UI needs to offer the recording options.
+ */
+export interface OptionsReply {
+  groups: string[];
+  /**
+   * Defaults are the options as set in MythTV's template.
+   */
+  defaults: RecordingOptions;
+}
+/**
+ * OptionLayout tells where the UI shows the options. Those in neither list
+ * are hidden.
+ */
+export interface OptionLayout {
+  /**
+   * Main are always visible.
+   */
+  main: Option[];
+  /**
+   * More are under "More options".
+   */
+  more: Option[];
 }
 /**
  * SkipRequest asks to skip one showing.
@@ -169,6 +264,10 @@ export interface Mode {
    * NativeURL is the public URL of MythTV's own web app, if configured.
    */
   nativeUrl?: string;
+  /**
+   * Options tells where to show the recording options.
+   */
+  options: OptionLayout;
 }
 /**
  * Freshness says when data was last loaded from MythTV.

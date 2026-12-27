@@ -67,8 +67,16 @@ func (b *ruleBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.serveWrite(w, r)
 		return
 	}
-	if r.URL.Path == "/Dvr/GetRecordSchedule" {
+	switch r.URL.Path {
+	case "/Dvr/GetRecordSchedule":
 		b.serveRule(w, r)
+		return
+	case "/Dvr/GetRecGroupList":
+		if b.fail {
+			mythError(w, "DATABASE ERROR")
+			return
+		}
+		io.WriteString(w, `{"RecGroupList": ["Default", "Films", "LiveTV", "Series"]}`)
 		return
 	}
 	b.mythBackend.ServeHTTP(w, r)
@@ -81,6 +89,10 @@ func mythError(w http.ResponseWriter, msg string) {
 
 func (b *ruleBackend) serveRule(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
+	if q.Get("Template") != "" {
+		io.WriteString(w, `{"RecRule": {"Id": -1, "Type": "Not Recording", "RecGroup": "Default", "EndOffset": 4}}`)
+		return
+	}
 	id, _ := strconv.Atoi(q.Get("RecordId"))
 	if id == 0 {
 		start, _ := time.Parse(time.RFC3339, q.Get("StartTime"))
@@ -145,7 +157,8 @@ func (b *ruleBackend) serveWrite(w http.ResponseWriter, r *http.Request) {
 
 // writeServer starts the app with writes enabled. Tomorrow's "Series" is
 // scheduled by rule 20 (Record All), "Weekly" by rule 21 (Record Weekly) and
-// "Search" by rule 22 (a Record All power search).
+// "Search" by rule 22 (a Record All power search). Rules 23 and 24 are
+// Record One, the latter a power search.
 func writeServer(t *testing.T) (*ruleBackend, string) {
 	t.Helper()
 	backend := &ruleBackend{mythBackend: testBackend(), rules: map[int]map[string]any{
@@ -153,6 +166,8 @@ func writeServer(t *testing.T) (*ruleBackend, string) {
 		20: {"Id": 20, "Title": "Series", "Type": "Record All", "SearchType": "None"},
 		21: {"Id": 21, "Title": "Weekly", "Type": "Record Weekly", "SearchType": "None"},
 		22: {"Id": 22, "Title": "Search (Power Search)", "Type": "Record All", "SearchType": "Power Search"},
+		23: {"Id": 23, "Title": "Once", "Type": "Record One", "SearchType": "None"},
+		24: {"Id": 24, "Title": "Once (Power Search)", "Type": "Record One", "SearchType": "Power Search"},
 		30: {"Id": 30, "Title": "Default (Template)", "Type": "Recording Template", "SearchType": "None"},
 		51: {"Id": 51, "Title": "Series", "Type": "Do not Record", "SearchType": "None"},
 	}}
@@ -168,6 +183,7 @@ func writeServer(t *testing.T) (*ruleBackend, string) {
 	add(11, "Series", 20, mythtv.RecTypeAll)
 	add(12, "Weekly", 21, mythtv.RecTypeWeekly)
 	add(13, "Search", 22, mythtv.RecTypeAll)
+	add(14, "Once", 23, mythtv.RecTypeOne)
 
 	mt := httptest.NewServer(backend)
 	t.Cleanup(mt.Close)
@@ -205,7 +221,8 @@ func send(t *testing.T, method, url, body string, header http.Header) response {
 const movie = `{"channelId": 1001, "start": "2026-12-25T16:30:00Z", "type": "single"}`
 
 func TestRecordKeepsTemplate(t *testing.T) {
-	for typ, want := range map[string]string{"single": "Single Record", "all": "Record All"} {
+	types := map[string]string{"single": "Single Record", "all": "Record All", "one": "Record One"}
+	for typ, want := range types {
 		backend, url := writeServer(t)
 		r := send(t, "POST", url+"/api/recordings", strings.Replace(movie, "single", typ, 1), nil)
 		if r.status != 200 {
@@ -289,7 +306,7 @@ func TestSkipAndUndo(t *testing.T) {
 func TestRemoveRule(t *testing.T) {
 	backend, url := writeServer(t)
 	// Weekly, power search and template rules are left alone.
-	for _, id := range []string{"21", "22", "30"} {
+	for _, id := range []string{"21", "22", "24", "30"} {
 		wantError(t, send(t, "DELETE", url+"/api/rules/"+id, "", nil), 409, "MythTV")
 	}
 	wantError(t, send(t, "DELETE", url+"/api/rules/999", "", nil), 404, "not found")
@@ -298,15 +315,15 @@ func TestRemoveRule(t *testing.T) {
 		t.Fatalf("unexpected writes %+v", posts)
 	}
 
-	for _, id := range []string{"12", "20"} {
+	for _, id := range []string{"12", "20", "23"} {
 		r := send(t, "DELETE", url+"/api/rules/"+id, "", nil)
 		if r.status != 200 || decode[guide.WriteReply](t, r).Pending {
 			t.Errorf("rule %s: got %d %s", id, r.status, r.body)
 		}
 	}
 	posts := backend.writes()
-	if len(posts) != 2 || posts[0].path != "/Dvr/RemoveRecordSchedule" || posts[0].params["RecordId"] != 12.0 ||
-		posts[1].params["RecordId"] != 20.0 {
+	if len(posts) != 3 || posts[0].path != "/Dvr/RemoveRecordSchedule" || posts[0].params["RecordId"] != 12.0 ||
+		posts[1].params["RecordId"] != 20.0 || posts[2].params["RecordId"] != 23.0 {
 		t.Errorf("unexpected writes %+v", posts)
 	}
 	up := decode[guide.UpcomingReply](t, do(t, "GET", url+"/api/upcoming"))
@@ -326,6 +343,7 @@ func TestAllowedActions(t *testing.T) {
 		"2026-12-26T10:00:00Z": {guide.ActionSkip, guide.ActionRemoveRule},
 		"2026-12-26T12:00:00Z": {guide.ActionSkip},
 		"2026-12-26T13:00:00Z": {guide.ActionSkip},
+		"2026-12-26T14:00:00Z": {guide.ActionSkip, guide.ActionRemoveRule},
 	} {
 		d := decode[guide.Details](t, do(t, "GET", url+"/api/programmes/1001/"+start))
 		if !slices.Equal(d.Actions, want) {
@@ -366,5 +384,79 @@ func TestWriteFailures(t *testing.T) {
 	wantError(t, send(t, "POST", url+"/api/recordings", movie, cross), 403, "cross-origin")
 	if after := len(backend.writes()); after != before {
 		t.Errorf("MythTV received %d more writes", after-before)
+	}
+}
+
+func TestRecordWithOptions(t *testing.T) {
+	backend, url := writeServer(t)
+	body := `{"channelId": 1001, "start": "2026-12-25T16:30:00Z", "type": "all", "options": {
+		"group": "Series", "thisChannel": true, "thisWeekday": false, "repeats": "description",
+		"keepAtMost": 0, "startEarly": 0, "endLate": 20, "priority": -1, "autoExpire": false}}`
+	if r := send(t, "POST", url+"/api/recordings", body, nil); r.status != 200 {
+		t.Fatalf("got %d %s", r.status, r.body)
+	}
+	posts := backend.writes()
+	if len(posts) != 1 {
+		t.Fatalf("unexpected writes %+v", posts)
+	}
+	for name, want := range map[string]any{
+		"RecGroup": "Series", "Filter": 4.0 + 1024, "DupMethod": "Description", "MaxEpisodes": 0.0,
+		"StartOffset": 0.0, "EndOffset": 20.0, "RecPriority": -1.0, "AutoExpire": false,
+		// From the template.
+		"PlayGroup": "Fast", "SomeFutureSetting": "kept",
+	} {
+		if got := posts[0].params[name]; got != want {
+			t.Errorf("%s: posted %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestInvalidOptions(t *testing.T) {
+	backend, url := writeServer(t)
+	for options, contains := range map[string]string{
+		`{"group": "Sereis"}`:      "invalid option group",
+		`{"group": "LiveTV"}`:      "invalid option group",
+		`{"group": ""}`:            "invalid option group",
+		`{"repeats": "sometimes"}`: "invalid option repeats",
+		`{"keepAtMost": -1}`:       "invalid option keepAtMost",
+		`{"keepAtMost": 101}`:      "invalid option keepAtMost",
+		`{"startEarly": 61}`:       "invalid option startEarly",
+		`{"endLate": -1}`:          "invalid option endLate",
+		`{"priority": 500}`:        "invalid option priority",
+		`{"priority": "high"}`:     "invalid request body",
+	} {
+		body := strings.Replace(movie, "}", `, "options": `+options+"}", 1)
+		wantError(t, send(t, "POST", url+"/api/recordings", body, nil), 400, contains)
+	}
+	if posts := backend.writes(); len(posts) != 0 {
+		t.Errorf("unexpected writes %+v", posts)
+	}
+}
+
+func TestOptionsEndpoints(t *testing.T) {
+	backend, url := writeServer(t)
+	groups := []string{"Default", "Films", "Series"}
+
+	r := do(t, "GET", url+"/api/programmes/1001/2026-12-25T16:30:00Z/options")
+	reply := decode[guide.OptionsReply](t, r)
+	d := reply.Defaults
+	if r.status != 200 || !slices.Equal(reply.Groups, groups) || *d.Group != "Films" || *d.EndLate != 10 ||
+		*d.Repeats != guide.RepeatsSubtitle || *d.KeepAtMost != 7 || !*d.AutoExpire || *d.ThisChannel {
+		t.Errorf("got %d %s", r.status, r.body)
+	}
+
+	r = do(t, "GET", url+"/api/rule-options")
+	reply = decode[guide.OptionsReply](t, r)
+	if r.status != 200 || !slices.Equal(reply.Groups, groups) || *reply.Defaults.Group != "Default" ||
+		*reply.Defaults.EndLate != 4 {
+		t.Errorf("got %d %s", r.status, r.body)
+	}
+
+	wantError(t, do(t, "GET", url+"/api/programmes/1001/2026-12-26T10:00:00Z/options"), 409, "already")
+	wantError(t, do(t, "GET", url+"/api/programmes/1001/junk/options"), 400, "start")
+	backend.fail = true
+	wantError(t, do(t, "GET", url+"/api/rule-options"), 502, "DATABASE ERROR")
+	if posts := backend.writes(); len(posts) != 0 {
+		t.Errorf("unexpected writes %+v", posts)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,8 +22,13 @@ type Writer interface {
 	ProgramRule(ctx context.Context, chanID int, start time.Time) (Rule, error)
 	// Rule returns an existing rule.
 	Rule(ctx context.Context, id int) (Rule, error)
+	// TemplateRule returns a new rule without a programme from the
+	// backend's default template.
+	TemplateRule(ctx context.Context) (Rule, error)
+	// RecGroups returns the names of the recording groups.
+	RecGroups(ctx context.Context) ([]string, error)
 	// AddRule creates a rule of the given type from a new rule returned by
-	// ProgramRule, and returns its ID.
+	// ProgramRule, with its RuleSettings, and returns its ID.
 	AddRule(ctx context.Context, rule Rule, typ string) (int, error)
 	// AddDontRecord creates a don't-record override for one showing of a
 	// recurring rule.
@@ -44,6 +50,30 @@ const (
 // SearchTypeNone is the search type of a rule that matches by title.
 const SearchTypeNone = "None"
 
+// Bits of RuleSettings.Filter: a rule matches only programmes that share
+// these with the programme it was made from. The numbers are the IDs in
+// MythTV's recordfilter table.
+const (
+	FilterThisEpisode    = 1 << 6
+	FilterThisTime       = 1 << 8
+	FilterThisDayAndTime = 1 << 9
+	FilterThisChannel    = 1 << 10
+)
+
+// RuleSettings are the settings that can be changed in a new rule.
+type RuleSettings struct {
+	RecGroup    string `json:"RecGroup"`
+	Filter      int    `json:"Filter"`
+	DupMethod   string `json:"DupMethod"`
+	MaxEpisodes int    `json:"MaxEpisodes"`
+	MaxNewest   bool   `json:"MaxNewest"`
+	// StartOffset and EndOffset are the minutes to start early and end late.
+	StartOffset int  `json:"StartOffset"`
+	EndOffset   int  `json:"EndOffset"`
+	RecPriority int  `json:"RecPriority"`
+	AutoExpire  bool `json:"AutoExpire"`
+}
+
 // Rule is a recording rule. The raw fields are kept, so that a new rule
 // gets every setting of the template, known to this app or not.
 type Rule struct {
@@ -53,6 +83,7 @@ type Rule struct {
 	SearchType string    `json:"SearchType"`
 	ChanID     int       `json:"ChanId"`
 	StartTime  time.Time `json:"StartTime"`
+	RuleSettings
 
 	raw map[string]json.RawMessage
 }
@@ -67,6 +98,10 @@ func (r *Rule) UnmarshalJSON(data []byte) error {
 
 type ruleReply struct {
 	RecRule Rule `json:"RecRule"`
+}
+
+type recGroupsReply struct {
+	RecGroupList []string `json:"RecGroupList"`
 }
 
 // WriteClient makes the write calls of Writer, and no others.
@@ -100,6 +135,17 @@ func (w *WriteClient) Rule(ctx context.Context, id int) (Rule, error) {
 	return w.getRule(ctx, q)
 }
 
+func (w *WriteClient) TemplateRule(ctx context.Context) (Rule, error) {
+	q := url.Values{}
+	q.Set("Template", "Default")
+	return w.getRule(ctx, q)
+}
+
+func (w *WriteClient) RecGroups(ctx context.Context) ([]string, error) {
+	reply, err := get[recGroupsReply](ctx, w.client, "Dvr/GetRecGroupList", nil)
+	return reply.RecGroupList, err
+}
+
 func (w *WriteClient) getRule(ctx context.Context, q url.Values) (Rule, error) {
 	reply, err := get[ruleReply](ctx, w.client, "Dvr/GetRecordSchedule", q)
 	if err != nil {
@@ -120,8 +166,17 @@ var renamedFields = map[string]string{
 }
 
 func (w *WriteClient) AddRule(ctx context.Context, rule Rule, typ string) (int, error) {
+	// The settings go over the raw fields that they were read from.
+	settings, err := json.Marshal(rule.RuleSettings)
+	if err != nil {
+		return 0, err
+	}
+	fields := maps.Clone(rule.raw)
+	if err := json.Unmarshal(settings, &fields); err != nil {
+		return 0, err
+	}
 	params := map[string]any{}
-	for name, value := range rule.raw {
+	for name, value := range fields {
 		if newName, ok := renamedFields[name]; ok {
 			name = newName
 		}

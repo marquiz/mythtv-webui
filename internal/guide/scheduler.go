@@ -19,6 +19,9 @@ type notAllowed string
 func (e notAllowed) Error() string        { return string(e) }
 func (e notAllowed) Is(target error) bool { return target == ErrNotAllowed }
 
+// errHasRule is returned when a new rule would be the programme's second.
+const errHasRule = notAllowed("the programme already has a recording rule")
+
 // refreshAttempts is how many times the schedule is reloaded after a write.
 const refreshAttempts = 3
 
@@ -58,21 +61,32 @@ func isRemovable(r mythtv.Rule) bool {
 	switch r.Type {
 	case mythtv.RuleTypeSingle, mythtv.RuleTypeDontRecord:
 		return true
-	case mythtv.RuleTypeAll:
+	case mythtv.RuleTypeAll, mythtv.RuleTypeOne:
 		return r.SearchType == mythtv.SearchTypeNone
 	}
 	return false
 }
 
-// Record creates a rule for one showing (RuleSingle) or for every showing
-// with the same title (RuleAll).
-func (s *Scheduler) Record(ctx context.Context, channelID int, start time.Time, typ RuleType) (WriteReply, error) {
+// recordTypes are MythTV's names of the rule types that can be created.
+var recordTypes = map[RuleType]string{
+	RuleSingle: mythtv.RuleTypeSingle,
+	RuleAll:    mythtv.RuleTypeAll,
+	RuleOne:    mythtv.RuleTypeOne,
+}
+
+// CanRecord tells whether Record supports a rule type.
+func CanRecord(typ RuleType) bool {
+	return recordTypes[typ] != ""
+}
+
+// Record creates a rule for one showing (RuleSingle), or for every showing
+// (RuleAll) or any one showing (RuleOne) with the same title.
+func (s *Scheduler) Record(ctx context.Context, channelID int, start time.Time, typ RuleType, options RecordingOptions) (WriteReply, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	mythType := mythtv.RuleTypeSingle
-	if typ == RuleAll {
-		mythType = mythtv.RuleTypeAll
+	if err := s.checkOptions(ctx, options); err != nil {
+		return WriteReply{}, err
 	}
 	if s.snap.hasEnded(channelID, start) {
 		return WriteReply{}, notAllowed("the programme has ended")
@@ -82,9 +96,10 @@ func (s *Scheduler) Record(ctx context.Context, channelID int, start time.Time, 
 		return WriteReply{}, err
 	}
 	if rule.ID != 0 {
-		return WriteReply{}, notAllowed("the programme already has a recording rule")
+		return WriteReply{}, errHasRule
 	}
-	id, err := s.writer.AddRule(ctx, rule, mythType)
+	options.apply(&rule.RuleSettings, typ)
+	id, err := s.writer.AddRule(ctx, rule, recordTypes[typ])
 	if err != nil {
 		return WriteReply{}, err
 	}
@@ -119,7 +134,8 @@ func (s *Scheduler) Skip(ctx context.Context, channelID int, start time.Time) (W
 	return s.programmeReply(channelID, start, done), nil
 }
 
-// RemoveRule removes a single, title-based Record All or don't-record rule.
+// RemoveRule removes a single, don't-record, or title-based Record All or
+// Record One rule.
 func (s *Scheduler) RemoveRule(ctx context.Context, id int) (WriteReply, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -191,7 +207,7 @@ func (s *Scheduler) AddActions(ctx context.Context, d *Details) error {
 			d.Actions = append(d.Actions, ActionSkip)
 		}
 	}
-	if d.RuleType != RuleAll {
+	if d.RuleType != RuleAll && d.RuleType != RuleOne {
 		return nil
 	}
 	rule, err := s.writer.Rule(ctx, d.RuleID)

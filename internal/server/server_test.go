@@ -301,6 +301,8 @@ func TestWritesAndMythTVPathsRefused(t *testing.T) {
 		{"POST", "/api/recordings"},
 		{"POST", "/api/skips"},
 		{"DELETE", "/api/rules/9001"},
+		{"GET", "/api/rule-options"},
+		{"GET", "/api/programmes/1001/2026-12-25T16:30:00Z/options"},
 	} {
 		wantError(t, do(t, tt.method, app.URL+tt.path), 403, "writes are disabled")
 	}

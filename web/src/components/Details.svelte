@@ -95,6 +95,7 @@
   const removeLabels: Partial<Record<RuleType, string>> = {
     single: 'Cancel recording',
     all: 'Stop recording series',
+    one: 'Stop recording series',
     dontRecord: 'Record this showing again',
   }
 
@@ -119,7 +120,7 @@
 
   function removeRule() {
     if (!details?.ruleId) return
-    if (details.ruleType === 'all' && !confirming) {
+    if ((details.ruleType === 'all' || details.ruleType === 'one') && !confirming) {
       confirming = true
       return
     }

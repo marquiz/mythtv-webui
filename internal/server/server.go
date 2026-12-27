@@ -26,11 +26,15 @@ type Data interface {
 
 // Scheduler makes the changes to recording rules.
 type Scheduler interface {
-	Record(ctx context.Context, channelID int, start time.Time, typ guide.RuleType) (guide.WriteReply, error)
+	Record(ctx context.Context, channelID int, start time.Time, typ guide.RuleType, options guide.RecordingOptions) (guide.WriteReply, error)
 	Skip(ctx context.Context, channelID int, start time.Time) (guide.WriteReply, error)
 	RemoveRule(ctx context.Context, id int) (guide.WriteReply, error)
 	// AddActions fills in the actions allowed for a programme.
 	AddActions(ctx context.Context, d *guide.Details) error
+	// ProgrammeOptions returns the options for recording a programme, and
+	// RuleOptions those for a rule without one.
+	ProgrammeOptions(ctx context.Context, channelID int, start time.Time) (guide.OptionsReply, error)
+	RuleOptions(ctx context.Context) (guide.OptionsReply, error)
 }
 
 // Config configures the server.
@@ -42,6 +46,8 @@ type Config struct {
 	Data      Data
 	// Scheduler enables writes; without it they are refused.
 	Scheduler Scheduler
+	// Options tells the UI where to show the recording options.
+	Options guide.OptionLayout
 }
 
 // Server serves the API.
@@ -58,6 +64,8 @@ func New(cfg Config) *Server {
 	s.route("GET", "/api/mode", handle(s.mode))
 	s.route("GET", "/api/guide", handle(s.guide))
 	s.route("GET", "/api/programmes/{channelId}/{start}", handle(s.details))
+	s.route("GET", "/api/programmes/{channelId}/{start}/options", handle(s.programmeOptions))
+	s.route("GET", "/api/rule-options", handle(s.ruleOptions))
 	s.route("GET", "/api/upcoming", handle(s.upcoming))
 
 	s.route("POST", "/api/recordings", s.write("record", s.record))
@@ -99,6 +107,7 @@ func (s *Server) mode(*http.Request) (guide.Mode, error) {
 		Mode:      s.cfg.Mode,
 		Actions:   []guide.Action{},
 		NativeURL: s.cfg.NativeURL,
+		Options:   s.cfg.Options,
 	}
 	if s.cfg.Scheduler != nil {
 		mode.WritesEnabled = true
@@ -125,12 +134,18 @@ func (s *Server) guide(r *http.Request) (guide.GuideReply, error) {
 	return s.cfg.Data.Guide(from, to)
 }
 
-func (s *Server) details(r *http.Request) (guide.Details, error) {
-	channelID, err := strconv.Atoi(r.PathValue("channelId"))
+// programmeParam reads the programme in the path of a request.
+func programmeParam(r *http.Request) (channelID int, start time.Time, err error) {
+	channelID, err = strconv.Atoi(r.PathValue("channelId"))
 	if err != nil || channelID <= 0 {
-		return guide.Details{}, badRequest("channelId", "must be a positive integer")
+		return 0, time.Time{}, badRequest("channelId", "must be a positive integer")
 	}
-	start, err := timeParam(r.PathValue("start"), "start")
+	start, err = timeParam(r.PathValue("start"), "start")
+	return channelID, start, err
+}
+
+func (s *Server) details(r *http.Request) (guide.Details, error) {
+	channelID, start, err := programmeParam(r)
 	if err != nil {
 		return guide.Details{}, err
 	}
@@ -144,6 +159,24 @@ func (s *Server) details(r *http.Request) (guide.Details, error) {
 		}
 	}
 	return d, nil
+}
+
+func (s *Server) programmeOptions(r *http.Request) (guide.OptionsReply, error) {
+	if s.cfg.Scheduler == nil {
+		return guide.OptionsReply{}, errWritesDisabled
+	}
+	channelID, start, err := programmeParam(r)
+	if err != nil {
+		return guide.OptionsReply{}, err
+	}
+	return s.cfg.Scheduler.ProgrammeOptions(r.Context(), channelID, start)
+}
+
+func (s *Server) ruleOptions(r *http.Request) (guide.OptionsReply, error) {
+	if s.cfg.Scheduler == nil {
+		return guide.OptionsReply{}, errWritesDisabled
+	}
+	return s.cfg.Scheduler.RuleOptions(r.Context())
 }
 
 func (s *Server) upcoming(*http.Request) (guide.UpcomingReply, error) {
@@ -173,6 +206,8 @@ func (e *apiError) Error() string {
 	return e.msg + ": " + e.detail
 }
 
+var errWritesDisabled = &apiError{status: http.StatusForbidden, msg: "writes are disabled"}
+
 func badRequest(param, problem string) error {
 	return &apiError{status: http.StatusBadRequest, msg: "invalid parameter " + param, detail: problem}
 }
@@ -182,6 +217,10 @@ func toAPIError(err error) *apiError {
 	var ae *apiError
 	if errors.As(err, &ae) {
 		return ae
+	}
+	var invalid *guide.InvalidOption
+	if errors.As(err, &invalid) {
+		return &apiError{status: http.StatusBadRequest, msg: "invalid option " + string(invalid.Option), detail: invalid.Problem}
 	}
 	if errors.Is(err, guide.ErrNotAllowed) {
 		return &apiError{status: http.StatusConflict, msg: "not possible", detail: err.Error()}

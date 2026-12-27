@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,6 +58,29 @@ func TestReplayIsReadOnly(t *testing.T) {
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("POST %s: got %d, want 403", path, resp.StatusCode)
 		}
+	}
+}
+
+func TestRecordingOptionsConfig(t *testing.T) {
+	t.Setenv("RECORDING_OPTIONS_MAIN", "group,endLate")
+	t.Setenv("RECORDING_OPTIONS_MORE", "none")
+	cfg, err := configFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, _, err := newApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/mode", nil))
+	if want := `"options":{"main":["group","endLate"],"more":[]}`; !strings.Contains(w.Body.String(), want) {
+		t.Errorf("got %s, want %s in it", w.Body, want)
+	}
+
+	t.Setenv("RECORDING_OPTIONS_MORE", "endlate")
+	if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), "endlate") {
+		t.Errorf("got error %v, want one naming the option", err)
 	}
 }
 

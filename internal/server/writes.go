@@ -29,7 +29,7 @@ func (s *Server) write(action string, f writeFunc) http.HandlerFunc {
 	sameOrigin := http.NewCrossOriginProtection()
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.cfg.Scheduler == nil {
-			refuse(w, r, "writes are disabled")
+			refuse(w, r, errWritesDisabled.msg)
 			return
 		}
 		if err := sameOrigin.Check(r); err != nil {
@@ -55,14 +55,14 @@ func (s *Server) record(ctx context.Context, r *http.Request) (guide.WriteReply,
 	if err := decodeBody(r, &req); err != nil {
 		return guide.WriteReply{}, nil, err
 	}
-	params := []any{"channelId", req.ChannelID, "start", req.Start, "type", req.Type}
+	params := []any{"channelId", req.ChannelID, "start", req.Start, "type", req.Type, "options", req.Options}
 	if err := checkProgramme(req.ChannelID, req.Start); err != nil {
 		return guide.WriteReply{}, params, err
 	}
-	if req.Type != guide.RuleSingle && req.Type != guide.RuleAll {
-		return guide.WriteReply{}, params, badRequest("type", "must be single or all")
+	if !guide.CanRecord(req.Type) {
+		return guide.WriteReply{}, params, badRequest("type", "must be single, all or one")
 	}
-	reply, err := s.cfg.Scheduler.Record(ctx, req.ChannelID, req.Start.UTC(), req.Type)
+	reply, err := s.cfg.Scheduler.Record(ctx, req.ChannelID, req.Start.UTC(), req.Type, req.Options)
 	return reply, params, err
 }
 

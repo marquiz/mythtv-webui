@@ -115,7 +115,7 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 		Retry:            30 * time.Second,
 		Now:              now,
 	})
-	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap}
+	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap, Options: cfg.options}
 	if writer != nil {
 		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second)
 	}
