@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1
+
+- Successful health checks are no longer logged.
+
 ## v0.3.0
 
 - Custom rules: record everything whose title starts with or contains a text,

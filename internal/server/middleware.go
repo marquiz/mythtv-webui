@@ -26,13 +26,18 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// logRequests logs one structured line per request.
+// logRequests logs one structured line per request. Successful health checks
+// are only logged on the debug level, as probes make them all the time.
 func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		begin := time.Now()
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
-		slog.Info("request", "method", r.Method, "path", r.URL.Path, "query", r.URL.RawQuery,
+		level := slog.LevelInfo
+		if r.URL.Path == "/healthz" && sw.status < 400 {
+			level = slog.LevelDebug
+		}
+		slog.Log(r.Context(), level, "request", "method", r.Method, "path", r.URL.Path, "query", r.URL.RawQuery,
 			"status", sw.status, "duration_ms", time.Since(begin).Milliseconds())
 	})
 }
