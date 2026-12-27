@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.2.0
+
+- Search for upcoming programmes by title.
+- Choose the recording group when recording.
+- More recording options: limit a series to a channel, a time, a weekday or
+  an episode, record just one showing of it, and set how repeats are skipped,
+  how many recordings are kept, and whether they may be deleted when the disk
+  is full.
+- `RECORDING_OPTIONS_MAIN` and `RECORDING_OPTIONS_MORE`
+  (`recordingOptions` in the chart) set which options are shown. The minutes
+  to start early and end late and the priority are hidden by default.
+- Record One rules can be removed.
+- The API for recording has changed: `POST /api/rules` replaces
+  `/api/recordings` and `/api/skips`. Reload pages that were open during the
+  upgrade.
+
 ## v0.1.1
 
 - Fix the guide jumping back to an earlier time when programme details are
