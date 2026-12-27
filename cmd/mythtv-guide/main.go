@@ -157,6 +157,7 @@ func serve(ctx context.Context, cfg config) error {
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", cfg.backendURL,
+		"backend_login", cfg.backendUsername != "" && cfg.mode == "live",
 		"writes", cfg.writesEnabled && cfg.mode == "live",
 		"timezone", time.Now().Format("MST -07:00"))
 

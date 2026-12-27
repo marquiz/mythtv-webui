@@ -5,6 +5,7 @@
 - Successful health checks are no longer logged by default.
 - `LOG_LEVEL` (`logLevel` in the chart) sets the log level. `debug` shows the
   calls to MythTV and the health checks.
+- The `listening` line in the log tells if a MythTV login is configured.
 
 ## v0.3.0
 
