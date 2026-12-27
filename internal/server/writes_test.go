@@ -224,7 +224,7 @@ func TestRecordKeepsTemplate(t *testing.T) {
 	types := map[string]string{"single": "Single Record", "all": "Record All", "one": "Record One"}
 	for typ, want := range types {
 		backend, url := writeServer(t)
-		r := send(t, "POST", url+"/api/recordings", strings.Replace(movie, "single", typ, 1), nil)
+		r := send(t, "POST", url+"/api/rules", strings.Replace(movie, "single", typ, 1), nil)
 		if r.status != 200 {
 			t.Fatalf("%s: got %d %s", typ, r.status, r.body)
 		}
@@ -262,7 +262,7 @@ func TestRecordTwiceCreatesOneRule(t *testing.T) {
 	statuses := make([]int, 2)
 	for i := range statuses {
 		wg.Go(func() {
-			statuses[i] = send(t, "POST", url+"/api/recordings", movie, nil).status
+			statuses[i] = send(t, "POST", url+"/api/rules", movie, nil).status
 		})
 	}
 	wg.Wait()
@@ -277,7 +277,7 @@ func TestRecordTwiceCreatesOneRule(t *testing.T) {
 
 func TestSkipAndUndo(t *testing.T) {
 	backend, url := writeServer(t)
-	r := send(t, "POST", url+"/api/skips", `{"channelId": 1001, "start": "2026-12-26T10:00:00Z"}`, nil)
+	r := send(t, "POST", url+"/api/rules", `{"channelId": 1001, "start": "2026-12-26T10:00:00Z", "type": "dontRecord"}`, nil)
 	reply := decode[guide.WriteReply](t, r)
 	if r.status != 200 || reply.Programme == nil || reply.Programme.Status != guide.StatusSkipped {
 		t.Fatalf("got %d %s", r.status, r.body)
@@ -295,7 +295,7 @@ func TestSkipAndUndo(t *testing.T) {
 
 	// Without a recurring rule there is nothing to skip.
 	for _, start := range []string{"2026-12-25T16:00:00Z", "2026-12-25T16:30:00Z"} {
-		r := send(t, "POST", url+"/api/skips", `{"channelId": 1001, "start": "`+start+`"}`, nil)
+		r := send(t, "POST", url+"/api/rules", `{"channelId": 1001, "start": "`+start+`", "type": "dontRecord"}`, nil)
 		wantError(t, r, 409, "recurring")
 	}
 	if posts := backend.writes(); len(posts) != 2 {
@@ -358,12 +358,12 @@ func TestAllowedActions(t *testing.T) {
 func TestWriteFailures(t *testing.T) {
 	backend, url := writeServer(t)
 	backend.fail = true
-	wantError(t, send(t, "POST", url+"/api/recordings", movie, nil), 502, "DATABASE ERROR")
+	wantError(t, send(t, "POST", url+"/api/rules", movie, nil), 502, "DATABASE ERROR")
 	backend.fail = false
 
 	// MythTV accepts the rule but does not reschedule in time.
 	backend.stuck = true
-	r := send(t, "POST", url+"/api/recordings", movie, nil)
+	r := send(t, "POST", url+"/api/rules", movie, nil)
 	if r.status != 200 || !decode[guide.WriteReply](t, r).Pending {
 		t.Errorf("got %d %s, want pending", r.status, r.body)
 	}
@@ -375,13 +375,13 @@ func TestWriteFailures(t *testing.T) {
 		`{"channelId": 0, "start": "2026-12-25T16:30:00Z", "type": "all"}`:       "channelId",
 		`{"channelId": 1001, "type": "all"}`:                                     "start",
 	} {
-		wantError(t, send(t, "POST", url+"/api/recordings", body, nil), 400, contains)
+		wantError(t, send(t, "POST", url+"/api/rules", body, nil), 400, contains)
 	}
 	// MythTV's reply is for the programme airing then, which starts earlier.
 	between := strings.Replace(movie, "16:30", "16:45", 1)
-	wantError(t, send(t, "POST", url+"/api/recordings", between, nil), 404, "not found")
+	wantError(t, send(t, "POST", url+"/api/rules", between, nil), 404, "not found")
 	cross := http.Header{"Sec-Fetch-Site": {"cross-site"}}
-	wantError(t, send(t, "POST", url+"/api/recordings", movie, cross), 403, "cross-origin")
+	wantError(t, send(t, "POST", url+"/api/rules", movie, cross), 403, "cross-origin")
 	if after := len(backend.writes()); after != before {
 		t.Errorf("MythTV received %d more writes", after-before)
 	}
@@ -392,7 +392,7 @@ func TestRecordWithOptions(t *testing.T) {
 	body := `{"channelId": 1001, "start": "2026-12-25T16:30:00Z", "type": "all", "options": {
 		"group": "Series", "thisChannel": true, "thisWeekday": false, "repeats": "description",
 		"keepAtMost": 0, "startEarly": 0, "endLate": 20, "priority": -1, "autoExpire": false}}`
-	if r := send(t, "POST", url+"/api/recordings", body, nil); r.status != 200 {
+	if r := send(t, "POST", url+"/api/rules", body, nil); r.status != 200 {
 		t.Fatalf("got %d %s", r.status, r.body)
 	}
 	posts := backend.writes()
@@ -426,7 +426,7 @@ func TestInvalidOptions(t *testing.T) {
 		`{"priority": "high"}`:     "invalid request body",
 	} {
 		body := strings.Replace(movie, "}", `, "options": `+options+"}", 1)
-		wantError(t, send(t, "POST", url+"/api/recordings", body, nil), 400, contains)
+		wantError(t, send(t, "POST", url+"/api/rules", body, nil), 400, contains)
 	}
 	if posts := backend.writes(); len(posts) != 0 {
 		t.Errorf("unexpected writes %+v", posts)
@@ -437,7 +437,7 @@ func TestOptionsEndpoints(t *testing.T) {
 	backend, url := writeServer(t)
 	groups := []string{"Default", "Films", "Series"}
 
-	r := do(t, "GET", url+"/api/programmes/1001/2026-12-25T16:30:00Z/options")
+	r := do(t, "GET", url+"/api/rule-options?channelId=1001&start=2026-12-25T16:30:00Z")
 	reply := decode[guide.OptionsReply](t, r)
 	d := reply.Defaults
 	if r.status != 200 || !slices.Equal(reply.Groups, groups) || *d.Group != "Films" || *d.EndLate != 10 ||
@@ -452,8 +452,9 @@ func TestOptionsEndpoints(t *testing.T) {
 		t.Errorf("got %d %s", r.status, r.body)
 	}
 
-	wantError(t, do(t, "GET", url+"/api/programmes/1001/2026-12-26T10:00:00Z/options"), 409, "already")
-	wantError(t, do(t, "GET", url+"/api/programmes/1001/junk/options"), 400, "start")
+	wantError(t, do(t, "GET", url+"/api/rule-options?channelId=1001&start=2026-12-26T10:00:00Z"), 409, "already")
+	wantError(t, do(t, "GET", url+"/api/rule-options?channelId=1001&start=junk"), 400, "start")
+	wantError(t, do(t, "GET", url+"/api/rule-options?start=2026-12-25T16:30:00Z"), 400, "channelId")
 	backend.fail = true
 	wantError(t, do(t, "GET", url+"/api/rule-options"), 502, "DATABASE ERROR")
 	if posts := backend.writes(); len(posts) != 0 {

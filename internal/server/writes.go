@@ -50,8 +50,8 @@ func (s *Server) write(action string, f writeFunc) http.HandlerFunc {
 	}
 }
 
-func (s *Server) record(ctx context.Context, r *http.Request) (guide.WriteReply, []any, error) {
-	var req guide.RecordRequest
+func (s *Server) addRule(ctx context.Context, r *http.Request) (guide.WriteReply, []any, error) {
+	var req guide.RuleRequest
 	if err := decodeBody(r, &req); err != nil {
 		return guide.WriteReply{}, nil, err
 	}
@@ -59,23 +59,14 @@ func (s *Server) record(ctx context.Context, r *http.Request) (guide.WriteReply,
 	if err := checkProgramme(req.ChannelID, req.Start); err != nil {
 		return guide.WriteReply{}, params, err
 	}
+	if req.Type == guide.RuleDontRecord {
+		reply, err := s.cfg.Scheduler.Skip(ctx, req.ChannelID, req.Start.UTC())
+		return reply, params, err
+	}
 	if !guide.CanRecord(req.Type) {
-		return guide.WriteReply{}, params, badRequest("type", "must be single, all or one")
+		return guide.WriteReply{}, params, badRequest("type", "must be single, all, one or dontRecord")
 	}
 	reply, err := s.cfg.Scheduler.Record(ctx, req.ChannelID, req.Start.UTC(), req.Type, req.Options)
-	return reply, params, err
-}
-
-func (s *Server) skip(ctx context.Context, r *http.Request) (guide.WriteReply, []any, error) {
-	var req guide.SkipRequest
-	if err := decodeBody(r, &req); err != nil {
-		return guide.WriteReply{}, nil, err
-	}
-	params := []any{"channelId", req.ChannelID, "start", req.Start}
-	if err := checkProgramme(req.ChannelID, req.Start); err != nil {
-		return guide.WriteReply{}, params, err
-	}
-	reply, err := s.cfg.Scheduler.Skip(ctx, req.ChannelID, req.Start.UTC())
 	return reply, params, err
 }
 

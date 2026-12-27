@@ -64,12 +64,10 @@ func New(cfg Config) *Server {
 	s.route("GET", "/api/mode", handle(s.mode))
 	s.route("GET", "/api/guide", handle(s.guide))
 	s.route("GET", "/api/programmes/{channelId}/{start}", handle(s.details))
-	s.route("GET", "/api/programmes/{channelId}/{start}/options", handle(s.programmeOptions))
-	s.route("GET", "/api/rule-options", handle(s.ruleOptions))
 	s.route("GET", "/api/upcoming", handle(s.upcoming))
+	s.route("GET", "/api/rule-options", handle(s.ruleOptions))
 
-	s.route("POST", "/api/recordings", s.write("record", s.record))
-	s.route("POST", "/api/skips", s.write("skip", s.skip))
+	s.route("POST", "/api/rules", s.write("add rule", s.addRule))
 	s.route("DELETE", "/api/rules/{id}", s.write("remove rule", s.removeRule))
 
 	// Anything else under /api is unknown; nothing is forwarded to MythTV.
@@ -134,18 +132,18 @@ func (s *Server) guide(r *http.Request) (guide.GuideReply, error) {
 	return s.cfg.Data.Guide(from, to)
 }
 
-// programmeParam reads the programme in the path of a request.
-func programmeParam(r *http.Request) (channelID int, start time.Time, err error) {
-	channelID, err = strconv.Atoi(r.PathValue("channelId"))
+// programmeParams parses the parameters that identify a programme.
+func programmeParams(id, startTime string) (channelID int, start time.Time, err error) {
+	channelID, err = strconv.Atoi(id)
 	if err != nil || channelID <= 0 {
 		return 0, time.Time{}, badRequest("channelId", "must be a positive integer")
 	}
-	start, err = timeParam(r.PathValue("start"), "start")
+	start, err = timeParam(startTime, "start")
 	return channelID, start, err
 }
 
 func (s *Server) details(r *http.Request) (guide.Details, error) {
-	channelID, start, err := programmeParam(r)
+	channelID, start, err := programmeParams(r.PathValue("channelId"), r.PathValue("start"))
 	if err != nil {
 		return guide.Details{}, err
 	}
@@ -161,22 +159,21 @@ func (s *Server) details(r *http.Request) (guide.Details, error) {
 	return d, nil
 }
 
-func (s *Server) programmeOptions(r *http.Request) (guide.OptionsReply, error) {
-	if s.cfg.Scheduler == nil {
-		return guide.OptionsReply{}, errWritesDisabled
-	}
-	channelID, start, err := programmeParam(r)
-	if err != nil {
-		return guide.OptionsReply{}, err
-	}
-	return s.cfg.Scheduler.ProgrammeOptions(r.Context(), channelID, start)
-}
-
+// ruleOptions returns the options for a new rule, for a programme if the
+// request names one.
 func (s *Server) ruleOptions(r *http.Request) (guide.OptionsReply, error) {
 	if s.cfg.Scheduler == nil {
 		return guide.OptionsReply{}, errWritesDisabled
 	}
-	return s.cfg.Scheduler.RuleOptions(r.Context())
+	q := r.URL.Query()
+	if !q.Has("channelId") && !q.Has("start") {
+		return s.cfg.Scheduler.RuleOptions(r.Context())
+	}
+	channelID, start, err := programmeParams(q.Get("channelId"), q.Get("start"))
+	if err != nil {
+		return guide.OptionsReply{}, err
+	}
+	return s.cfg.Scheduler.ProgrammeOptions(r.Context(), channelID, start)
 }
 
 func (s *Server) upcoming(*http.Request) (guide.UpcomingReply, error) {

@@ -1,7 +1,7 @@
 // The app's reactive state around GuideData. Components read `version` to
 // re-render when the guide data changes.
 
-import { ApiError, deleteRule, getDetails, getGuide, getMode, getUpcoming, postRecording, postSkip } from './api'
+import { addRule, ApiError, deleteRule, getDetails, getGuide, getMode, getUpcoming } from './api'
 import type { Details, Mode, UpcomingReply, WriteReply } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
 import { GuideLoader } from './loader'
@@ -22,15 +22,15 @@ export interface Notice {
 const PENDING_RELOAD = 65_000
 
 function send(c: Change): Promise<WriteReply> {
+  if (c.kind === 'removeRule') return deleteRule(c.ruleId)
+  const programme = { channelId: c.channelId, start: c.start }
   switch (c.kind) {
     case 'recordShowing':
-      return postRecording(c.channelId, c.start, 'single')
+      return addRule({ ...programme, type: 'single' })
     case 'recordSeries':
-      return postRecording(c.channelId, c.start, 'all')
+      return addRule({ ...programme, type: 'all' })
     case 'skip':
-      return postSkip(c.channelId, c.start)
-    case 'removeRule':
-      return deleteRule(c.ruleId)
+      return addRule({ ...programme, type: 'dontRecord' })
   }
 }
 

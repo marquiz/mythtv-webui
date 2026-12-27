@@ -49,15 +49,13 @@ func TestReplayIsReadOnly(t *testing.T) {
 		t.Errorf("unexpected mode %+v", mode)
 	}
 
-	for _, path := range []string{"/api/recordings", "/api/skips"} {
-		resp, err := http.Post(app.URL+path, "application/json", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusForbidden {
-			t.Errorf("POST %s: got %d, want 403", path, resp.StatusCode)
-		}
+	resp, err = http.Post(app.URL+"/api/rules", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("POST /api/rules: got %d, want 403", resp.StatusCode)
 	}
 }
 

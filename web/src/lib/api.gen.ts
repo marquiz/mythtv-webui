@@ -123,18 +123,20 @@ export const ActionSkip = "skip";
 export const ActionRemoveRule = "removeRule";
 export type Action = typeof ActionRecordShowing | typeof ActionRecordSeries | typeof ActionSkip | typeof ActionRemoveRule;
 /**
- * RecordRequest asks to record a programme.
+ * RuleRequest asks for a new rule for a programme.
  */
-export interface RecordRequest {
+export interface RuleRequest {
   channelId: number /* int */;
   start: string;
   /**
-   * Type is "single" for this showing, "all" for the series, or "one"
-   * for one showing of the series.
+   * Type is "single" for this showing, "all" for the series, "one" for
+   * one showing of the series, or "dontRecord" to skip this showing of
+   * a series that has a rule.
    */
   type: RuleType;
   /**
-   * Options differ from the template's; the others are left out.
+   * Options differ from the template's; the others are left out. They
+   * have no effect on a skip.
    */
   options?: RecordingOptions;
 }
@@ -227,13 +229,6 @@ export interface OptionLayout {
    * More are under "More options".
    */
   more: Option[];
-}
-/**
- * SkipRequest asks to skip one showing.
- */
-export interface SkipRequest {
-  channelId: number /* int */;
-  start: string;
 }
 /**
  * WriteReply is the reply to a successful write.

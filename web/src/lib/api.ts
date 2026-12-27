@@ -1,6 +1,6 @@
 // Client for the app's own API, on the page's origin.
 
-import type { Details, ErrorReply, GuideReply, Mode, UpcomingReply, WriteReply } from './api.gen'
+import type { Details, ErrorReply, GuideReply, Mode, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
 import { toISO } from './time'
 
 /** A failed API call. Status 0 means the server could not be reached. */
@@ -57,14 +57,13 @@ export function getUpcoming(): Promise<UpcomingReply> {
   return getJSON('/api/upcoming')
 }
 
-/** Records one showing ("single") or every showing with its title ("all"). */
-export function postRecording(channelId: number, start: string, type: 'single' | 'all'): Promise<WriteReply> {
-  return request('POST', '/api/recordings', { channelId, start, type })
-}
-
-/** Skips one showing of a recurring rule. */
-export function postSkip(channelId: number, start: string): Promise<WriteReply> {
-  return request('POST', '/api/skips', { channelId, start })
+/**
+ * Adds a rule for a programme: records this showing ("single"), every
+ * showing with its title ("all") or one of them ("one"), or skips this
+ * showing of a series ("dontRecord").
+ */
+export function addRule(req: RuleRequest): Promise<WriteReply> {
+  return request('POST', '/api/rules', req)
 }
 
 export function deleteRule(id: number): Promise<WriteReply> {

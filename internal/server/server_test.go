@@ -298,11 +298,10 @@ func TestWritesAndMythTVPathsRefused(t *testing.T) {
 	before := backend.settled()
 
 	for _, tt := range []struct{ method, path string }{
-		{"POST", "/api/recordings"},
-		{"POST", "/api/skips"},
+		{"POST", "/api/rules"},
 		{"DELETE", "/api/rules/9001"},
 		{"GET", "/api/rule-options"},
-		{"GET", "/api/programmes/1001/2026-12-25T16:30:00Z/options"},
+		{"GET", "/api/rule-options?channelId=1001&start=2026-12-25T16:30:00Z"},
 	} {
 		wantError(t, do(t, tt.method, app.URL+tt.path), 403, "writes are disabled")
 	}
@@ -318,7 +317,7 @@ func TestWritesAndMythTVPathsRefused(t *testing.T) {
 		}
 	}
 	wantError(t, do(t, "POST", app.URL+"/api/guide"), 405, "method not allowed")
-	wantError(t, do(t, "GET", app.URL+"/api/recordings"), 405, "method not allowed")
+	wantError(t, do(t, "GET", app.URL+"/api/rules"), 405, "method not allowed")
 
 	if after := backend.requests(); len(after) != before {
 		t.Errorf("MythTV received %v", after[before:])

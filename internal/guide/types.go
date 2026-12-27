@@ -107,14 +107,16 @@ const (
 	ActionRemoveRule Action = "removeRule"
 )
 
-// RecordRequest asks to record a programme.
-type RecordRequest struct {
+// RuleRequest asks for a new rule for a programme.
+type RuleRequest struct {
 	ChannelID int       `json:"channelId"`
 	Start     time.Time `json:"start"`
-	// Type is "single" for this showing, "all" for the series, or "one"
-	// for one showing of the series.
+	// Type is "single" for this showing, "all" for the series, "one" for
+	// one showing of the series, or "dontRecord" to skip this showing of
+	// a series that has a rule.
 	Type RuleType `json:"type"`
-	// Options differ from the template's; the others are left out.
+	// Options differ from the template's; the others are left out. They
+	// have no effect on a skip.
 	Options RecordingOptions `json:"options,omitzero"`
 }
 
@@ -188,12 +190,6 @@ type OptionLayout struct {
 	Main []Option `json:"main"`
 	// More are under "More options".
 	More []Option `json:"more"`
-}
-
-// SkipRequest asks to skip one showing.
-type SkipRequest struct {
-	ChannelID int       `json:"channelId"`
-	Start     time.Time `json:"start"`
 }
 
 // WriteReply is the reply to a successful write.
