@@ -20,6 +20,7 @@ details of a private network, not even in tests, examples or commit messages.
   JSON types stay here.
 - `internal/guide`: the app's own types, conversions, the in-memory snapshot,
   and the scheduler that changes recording rules
+- `internal/auth`: the optional OpenID Connect login and its sessions
 - `internal/server`: HTTP routes, error mapping, serving the SPA
 - `web/src/lib`: data loading, time, URL state; `web/src/components`: the views
 - `web/e2e`: Playwright tests
@@ -31,6 +32,8 @@ details of a private network, not even in tests, examples or commit messages.
   written in its code.
 - Writes are off unless `WRITES_ENABLED` is set, and never on in replay mode.
   The tests assert which MythTV endpoints are called.
+- With a login configured, everything under `/api/` needs a session. Never log
+  login codes, tokens or the client secret.
 - Never make a write against a live MythTV backend without asking the user.
 - A recording rule is passed through as raw JSON, so that no template setting
   is lost. Don't turn it into a struct.

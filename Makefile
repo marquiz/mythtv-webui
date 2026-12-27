@@ -81,6 +81,9 @@ chart-check: chart-docs
 		{ echo "$(CHART)/README.md is out of date: run make chart-docs"; exit 1; }
 	$(HELM) lint --strict $(CHART) --set backendURL=http://mythtv:6544
 	$(HELM) template test $(CHART) --set backendURL=http://mythtv:6544 > /dev/null
+	$(HELM) template test $(CHART) --set backendURL=http://mythtv:6544 \
+		--set oidc.issuerURL=https://idp.example/,oidc.clientID=guide,oidc.existingSecret=oidc \
+		--set oidc.redirectURL=https://guide.example/auth/callback > /dev/null
 
 ## dev: run the server against BACKEND_URL (read-only) and the Vite dev server
 dev: web-deps

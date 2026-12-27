@@ -1,6 +1,7 @@
 // Client for the app's own API, on the page's origin.
 
 import type { Details, ErrorReply, GuideReply, Mode, OptionsReply, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
+import { goToLogin } from './login'
 import { toISO } from './time'
 
 /** A failed API call. Status 0 means the server could not be reached. */
@@ -24,6 +25,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch (e) {
     throw new ApiError(0, 'The server is unreachable', String(e))
   }
+  if (resp.status === 401) return goToLogin()
   if (!resp.ok) {
     let body: ErrorReply = { error: resp.statusText }
     try {

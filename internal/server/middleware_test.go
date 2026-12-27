@@ -34,3 +34,15 @@ func TestLogRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginCodeIsNotLogged(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
+	defer slog.SetDefault(old)
+	h := logRequests(http.NotFoundHandler())
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/auth/callback?code=secret", nil))
+	if !strings.Contains(log.String(), "/auth/callback") || strings.Contains(log.String(), "secret") {
+		t.Errorf("unexpected log %s", log.String())
+	}
+}

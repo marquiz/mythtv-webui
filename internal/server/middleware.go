@@ -27,7 +27,8 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 }
 
 // logRequests logs one structured line per request. Successful health checks
-// are only logged on the debug level, as probes make them all the time.
+// are only logged on the debug level, as probes make them all the time. The query of a login
+// request is left out, as it has the login code.
 func logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		begin := time.Now()
@@ -37,7 +38,11 @@ func logRequests(next http.Handler) http.Handler {
 		if r.URL.Path == "/healthz" && sw.status < 400 {
 			level = slog.LevelDebug
 		}
-		slog.Log(r.Context(), level, "request", "method", r.Method, "path", r.URL.Path, "query", r.URL.RawQuery,
+		query := r.URL.RawQuery
+		if query != "" && strings.HasPrefix(r.URL.Path, "/auth/") {
+			query = "(hidden)"
+		}
+		slog.Log(r.Context(), level, "request", "method", r.Method, "path", r.URL.Path, "query", query,
 			"status", sw.status, "duration_ms", time.Since(begin).Milliseconds())
 	})
 }

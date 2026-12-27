@@ -16,6 +16,9 @@ export default defineConfig({
   server: {
     // The Go server, run by `make dev`. It compares Origin with Host to refuse
     // writes from other sites, so the browser's Host is kept.
-    proxy: { '/api': { target: 'http://localhost:8080', changeOrigin: false } },
+    proxy: {
+      '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/auth': { target: 'http://localhost:8080', changeOrigin: false },
+    },
   },
 })

@@ -43,6 +43,21 @@ spec:
                   name: {{ . | quote }}
                   key: password
             {{- end }}
+            {{- with .Values.oidc }}
+            {{- if or .issuerURL .clientID .redirectURL .existingSecret }}
+            - name: OIDC_ISSUER_URL
+              value: {{ required "oidc.issuerURL is required with the other oidc values" .issuerURL | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ required "oidc.clientID is required with the other oidc values" .clientID | quote }}
+            - name: OIDC_REDIRECT_URL
+              value: {{ required "oidc.redirectURL is required with the other oidc values" .redirectURL | quote }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "oidc.existingSecret is required with the other oidc values" .existingSecret | quote }}
+                  key: client_secret
+            {{- end }}
+            {{- end }}
             {{- with .Values.nativeUIURL }}
             - name: NATIVE_UI_URL
               value: {{ . | quote }}

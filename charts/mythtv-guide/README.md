@@ -22,15 +22,19 @@ read-only root filesystem and no service account token.
 |-----|------|---------|-------------|
 | backendAuth.existingSecret | string | `""` | Name of a Secret with the keys `username` and `password`: the MythTV account that the server logs in with. Needed if MythTV requires a login |
 | backendURL | string | `""` | URL of the MythTV backend, e.g. `http://mythtv:6544`. Required |
-| customExpressions | bool | `false` | With `writesEnabled`, also allow recording rules with one's own SQL expression. MythTV runs it in its database, so allow it only if you trust everyone who can reach the service |
+| customExpressions | bool | `false` | With `writesEnabled`, also allow recording rules with one's own SQL expression. MythTV runs it in its database, so allow it only if you trust everyone who can use the guide |
 | image.digest | string | `""` | Image digest, e.g. `sha256:...`. If set, it decides the image, not the tag |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. Use `Always` with the rolling `v0.0.0-main` tag |
 | image.repository | string | `"ghcr.io/marquiz/mythtv-guide"` | Image repository |
 | image.tag | string | the chart's `appVersion` | Image tag |
 | logLevel | string | `"info"` | Log level: `debug`, `info`, `warn` or `error`. `debug` adds the calls to MythTV and the health checks |
 | nativeUIURL | string | `""` | Public URL of MythTV's own web app |
+| oidc.clientID | string | `""` | Client ID |
+| oidc.existingSecret | string | `""` | Name of a Secret with the client secret in the key `client_secret` |
+| oidc.issuerURL | string | `""` | Issuer URL, exactly as in the provider's discovery document |
+| oidc.redirectURL | string | `""` | Public URL of the guide with the path `/auth/callback`, e.g. `https://guide.example/auth/callback` |
 | recordingOptions.main | list | `["group"]` | Options that are always visible |
 | recordingOptions.more | list | the others, except `startEarly`, `endLate` and `priority` | Options under "More options" |
 | resources | object | `{"limits":{"memory":"256Mi"},"requests":{"cpu":"10m","memory":"32Mi"}}` | Container resources |
 | timezone | string | `"UTC"` | Time zone for local days, e.g. `Europe/Helsinki` |
-| writesEnabled | bool | `false` | Allow scheduling and removing recordings. There is no login: anyone who can reach the service can then do so |
+| writesEnabled | bool | `false` | Allow scheduling and removing recordings, for everyone who can use the guide. Without `oidc` that is anyone who can reach the service |

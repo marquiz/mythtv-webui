@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/marquiz/mythtv-webui/internal/auth"
 	"github.com/marquiz/mythtv-webui/internal/guide"
 )
 
@@ -28,6 +30,8 @@ type config struct {
 	backendTimeout    time.Duration
 	listenAddr        string
 	logLevel          slog.Level
+	// login is the OpenID Connect client; nil for no login.
+	login *auth.Config
 	// options tells where the UI shows the recording options.
 	options guide.OptionLayout
 }
@@ -52,6 +56,9 @@ func configFromEnv() (config, error) {
 		return cfg, fmt.Errorf("BACKEND_PASSWORD is set, but BACKEND_USERNAME is missing")
 	}
 	var err error
+	if cfg.login, err = loginFromEnv(); err != nil {
+		return cfg, err
+	}
 	if err = cfg.logLevel.UnmarshalText([]byte(env("LOG_LEVEL", "info"))); err != nil {
 		return cfg, fmt.Errorf("LOG_LEVEL must be debug, info, warn or error, not %q", os.Getenv("LOG_LEVEL"))
 	}
@@ -83,6 +90,30 @@ func configFromEnv() (config, error) {
 		return cfg, fmt.Errorf("RECORDING_OPTIONS_MAIN and RECORDING_OPTIONS_MORE: %w", err)
 	}
 	return cfg, nil
+}
+
+// loginFromEnv returns nil if no login is configured. A part of the settings
+// is an error, so that a mistake does not leave the guide open.
+func loginFromEnv() (*auth.Config, error) {
+	login := auth.Config{
+		IssuerURL:    os.Getenv("OIDC_ISSUER_URL"),
+		ClientID:     os.Getenv("OIDC_CLIENT_ID"),
+		ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
+		RedirectURL:  os.Getenv("OIDC_REDIRECT_URL"),
+	}
+	if login == (auth.Config{}) {
+		return nil, nil
+	}
+	var missing []string
+	for _, name := range []string{"OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_REDIRECT_URL"} {
+		if os.Getenv(name) == "" {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("the login needs all OIDC settings, but %s is missing", strings.Join(missing, ", "))
+	}
+	return &login, nil
 }
 
 func env(name, def string) string {

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/marquiz/mythtv-webui/internal/auth"
 	"github.com/marquiz/mythtv-webui/internal/guide"
 	"github.com/marquiz/mythtv-webui/internal/mythtv"
 )
@@ -204,5 +205,76 @@ func TestLoginToBackend(t *testing.T) {
 		if want != http.StatusOK && !strings.Contains(w.Body.String(), "refused the login") {
 			t.Errorf("unexpected error %s", w.Body)
 		}
+	}
+}
+
+func TestLoginConfig(t *testing.T) {
+	settings := map[string]string{
+		"OIDC_ISSUER_URL":    "https://idp.example/",
+		"OIDC_CLIENT_ID":     "guide",
+		"OIDC_CLIENT_SECRET": "secret",
+		"OIDC_REDIRECT_URL":  "https://guide.example/auth/callback",
+	}
+	if cfg, err := configFromEnv(); err != nil || cfg.login != nil {
+		t.Errorf("nothing set: got %+v, %v", cfg.login, err)
+	}
+	for name, value := range settings {
+		t.Setenv(name, value)
+	}
+	cfg, err := configFromEnv()
+	if err != nil || cfg.login == nil || cfg.login.ClientSecret != "secret" {
+		t.Errorf("all set: got %+v, %v", cfg.login, err)
+	}
+	for name, value := range settings {
+		t.Setenv(name, "")
+		if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), name+" is missing") {
+			t.Errorf("without %s: got error %v", name, err)
+		}
+		t.Setenv(name, value)
+	}
+}
+
+// With a login configured, no part of the API works without a session, and
+// nothing is sent to MythTV or the provider.
+func TestLoginRequired(t *testing.T) {
+	requests := make(chan string, 100)
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.URL.Path
+	}))
+	defer other.Close()
+
+	cfg := config{mode: "live", backendURL: other.URL, writesEnabled: true,
+		refreshInterval: time.Hour, backendTimeout: time.Second,
+		login: &auth.Config{IssuerURL: other.URL, ClientID: "guide", ClientSecret: "secret",
+			RedirectURL: "https://guide.example/auth/callback"}}
+	srv, _, err := newApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{"GET", "/api/mode", 401},
+		{"GET", "/api/guide", 401},
+		{"GET", "/api/programmes/1/2026-12-25T10:00:00Z", 401},
+		{"GET", "/api/upcoming", 401},
+		{"GET", "/api/rule-options", 401},
+		{"POST", "/api/rules", 401},
+		{"DELETE", "/api/rules/1", 401},
+		{"GET", "/api/unknown", 401},
+		{"GET", "/healthz", 200},
+	} {
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		if w.Code != tc.want {
+			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, w.Code, tc.want)
+		}
+		if tc.want == 401 && !strings.Contains(w.Body.String(), `"error":"login required"`) {
+			t.Errorf("%s %s: got %s", tc.method, tc.path, w.Body)
+		}
+	}
+	if len(requests) > 0 {
+		t.Errorf("unexpected request to %s", <-requests)
 	}
 }

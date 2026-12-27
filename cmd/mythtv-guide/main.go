@@ -19,6 +19,7 @@ import (
 	"time"
 	_ "time/tzdata" // the container image has no zoneinfo
 
+	"github.com/marquiz/mythtv-webui/internal/auth"
 	"github.com/marquiz/mythtv-webui/internal/guide"
 	"github.com/marquiz/mythtv-webui/internal/mythtv"
 	"github.com/marquiz/mythtv-webui/internal/server"
@@ -137,6 +138,13 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 	if writer != nil {
 		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second, cfg.customExpressions)
 	}
+	if cfg.login != nil {
+		login, err := auth.New(*cfg.login)
+		if err != nil {
+			return nil, nil, fmt.Errorf("OIDC_REDIRECT_URL: %w", err)
+		}
+		srvCfg.Login = login.Handler
+	}
 	srv := server.New(srvCfg)
 	srv.Handle("/", server.SPAHandler(web.SPA()))
 	return srv, snap, nil
@@ -159,6 +167,7 @@ func serve(ctx context.Context, cfg config) error {
 	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", cfg.backendURL,
 		"backend_login", cfg.backendUsername != "" && cfg.mode == "live",
 		"writes", cfg.writesEnabled && cfg.mode == "live",
+		"login_required", cfg.login != nil,
 		"timezone", time.Now().Format("MST -07:00"))
 
 	select {

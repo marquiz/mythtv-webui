@@ -54,6 +54,8 @@ type Config struct {
 	Scheduler Scheduler
 	// Options tells the UI where to show the recording options.
 	Options guide.OptionLayout
+	// Login, if set, wraps the server to require a login.
+	Login func(http.Handler) http.Handler
 }
 
 // Server serves the API.
@@ -90,7 +92,11 @@ func (s *Server) Handle(pattern string, h http.Handler) {
 
 // Handler returns the root handler with gzip and request logging.
 func (s *Server) Handler() http.Handler {
-	return logRequests(gzipResponses(s.mux))
+	var h http.Handler = s.mux
+	if s.cfg.Login != nil {
+		h = s.cfg.Login(h)
+	}
+	return logRequests(gzipResponses(h))
 }
 
 // route registers h for method and path, and a JSON 405 for other methods.

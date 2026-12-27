@@ -17,16 +17,29 @@ backendAuth:
   # account that the server logs in with. Needed if MythTV requires a login
   existingSecret: ""
 
+# Login with an OpenID Connect provider, such as Authentik. Without it, anyone
+# who can reach the service can use the guide. Set all of the values or none
+oidc:
+  # -- Issuer URL, exactly as in the provider's discovery document
+  issuerURL: ""
+  # -- Client ID
+  clientID: ""
+  # -- Public URL of the guide with the path `/auth/callback`, e.g.
+  # `https://guide.example/auth/callback`
+  redirectURL: ""
+  # -- Name of a Secret with the client secret in the key `client_secret`
+  existingSecret: ""
+
 # -- Public URL of MythTV's own web app
 nativeUIURL: ""
 
-# -- Allow scheduling and removing recordings. There is no login: anyone who
-# can reach the service can then do so
+# -- Allow scheduling and removing recordings, for everyone who can use the
+# guide. Without `oidc` that is anyone who can reach the service
 writesEnabled: false
 
 # -- With `writesEnabled`, also allow recording rules with one's own SQL
 # expression. MythTV runs it in its database, so allow it only if you trust
-# everyone who can reach the service
+# everyone who can use the guide
 customExpressions: false
 
 # Where the UI shows the options for recording. Those in neither list are

@@ -3,7 +3,8 @@
 A small web UI for browsing the MythTV v36 program guide and its recording
 status, made for phones first. It is a Go server (`cmd/mythtv-guide`) that
 embeds a Svelte SPA (`web/`) and talks to the MythTV Services API itself; the
-browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set.
+browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set,
+and can require a [login](#login).
 
 ## Development
 
@@ -11,7 +12,7 @@ Needs Go 1.26+ and Node 26+. Helm, for the chart, is built from `tools/go.mod`.
 
 | Command | What it does |
 |---|---|
-| `make dev` | Runs the server against `BACKEND_URL` (default `http://localhost:6544`, read-only) on `localhost:8080`, and the Vite dev server on port 5173 (also on the LAN, for phones) with `/api` proxied to the server. Open http://localhost:5173. |
+| `make dev` | Runs the server against `BACKEND_URL` (default `http://localhost:6544`, read-only) on `localhost:8080`, and the Vite dev server on port 5173 (also on the LAN, for phones) with `/api` and `/auth` proxied to the server. Open http://localhost:5173. |
 | `make test` | Go tests (`go test -race ./...`) and Vitest unit tests. |
 | `make build` | Builds the SPA and `bin/mythtv-guide` with the SPA embedded. |
 | `make image` | Builds the container image `ghcr.io/marquiz/mythtv-guide:dev`. |
@@ -28,12 +29,13 @@ The server reads its configuration from the environment:
 |---|---|---|
 | `BACKEND_URL` | `http://localhost:6544` | MythTV backend |
 | `BACKEND_USERNAME`, `BACKEND_PASSWORD` | | MythTV account that the server logs in with. See [MythTV's login](#mythtvs-login) |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` | | Require a login. Set all of them or none. See [Login](#login) |
 | `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
 | `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |
 | `REPLAY_NOW` | | Replay only: the server's clock at startup, e.g. `2026-10-25T12:00:00+02:00` |
-| `WRITES_ENABLED` | `false` | Allow recording a showing or a series, skipping a showing, recording by a part of the title, and removing such rules. Anyone who can reach the server can then do so. Ignored in replay mode |
-| `CUSTOM_EXPRESSIONS` | `false` | With `WRITES_ENABLED`, also allow recording rules with one's own SQL expression (MythTV's power search). MythTV runs it in its database, where it can be slow or read other tables, so allow it only if you trust everyone who can reach the server |
+| `WRITES_ENABLED` | `false` | Allow recording a showing or a series, skipping a showing, recording by a part of the title, and removing such rules. Everyone who can use the guide can then do so; without a [login](#login) that is anyone who can reach the server. Ignored in replay mode |
+| `CUSTOM_EXPRESSIONS` | `false` | With `WRITES_ENABLED`, also allow recording rules with one's own SQL expression (MythTV's power search). MythTV runs it in its database, where it can be slow or read other tables, so allow it only if you trust everyone who can use the guide |
 | `RECORDING_OPTIONS_MAIN` | `group` | Recording options that are always visible, separated by commas |
 | `RECORDING_OPTIONS_MORE` | the others, except `startEarly`, `endLate` and `priority` | Recording options under "More options". Those in neither list are hidden. `none` is an empty list |
 | `REFRESH_INTERVAL` | `5m` | How often the guide data is reloaded |
@@ -42,6 +44,29 @@ The server reads its configuration from the environment:
 | `LISTEN_ADDR` | `:8080` | Listen address |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` adds the calls to MythTV and the health checks |
 | `TZ` | system | Time zone for local days |
+
+### Login
+
+Without a login, anyone who can reach the guide can use it. It can require one
+from an OpenID Connect provider, such as [Authentik](https://goauthentik.io/).
+Everyone whom the provider lets in has the same rights.
+
+1. In the provider, add a confidential client that uses the authorization code
+   flow, with the redirect URI `https://guide.example/auth/callback`. In
+   Authentik that is an application with an OAuth2/OpenID provider, which needs
+   a signing key. Everyone with an account can sign in, unless you bind users
+   or groups to the application.
+2. Set `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` from the
+   provider, and `OIDC_REDIRECT_URL` to the redirect URI. Authentik's issuer is
+   `https://authentik.example/application/o/<slug>/`, with the slash at the end.
+3. Serve the guide only over HTTPS, and redirect HTTP to it. The browser does
+   not keep the login over plain HTTP if the redirect URI has HTTPS.
+
+A login lasts 30 days. Logins are kept in memory, so a restart ends them all,
+also those of users who have since been removed from the provider.
+
+To try it with `make dev`, use the redirect URI
+`http://localhost:5173/auth/callback`.
 
 ### MythTV's login
 
@@ -57,8 +82,8 @@ account too. To turn it on without downtime:
 3. Log in to MythTV's web app as `admin`, and require authentication from all
    clients.
 
-Other clients of MythTV's HTTP API then have to log in too. This does not add a
-login to the guide itself: anyone who can reach it can still use it.
+Other clients of MythTV's HTTP API then have to log in too. This is not a login
+to the guide itself, which has [its own](#login).
 
 ## Images
 
