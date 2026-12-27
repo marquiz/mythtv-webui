@@ -26,6 +26,8 @@ read-only root filesystem and no service account token.
 | image.repository | string | `"ghcr.io/marquiz/mythtv-guide"` | Image repository |
 | image.tag | string | the chart's `appVersion` | Image tag |
 | nativeUIURL | string | `""` | Public URL of MythTV's own web app |
+| recordingOptions.main | list | `["group"]` | Options that are always visible |
+| recordingOptions.more | list | the others, except `startEarly`, `endLate` and `priority` | Options under "More options" |
 | resources | object | `{"limits":{"memory":"256Mi"},"requests":{"cpu":"10m","memory":"32Mi"}}` | Container resources |
 | timezone | string | `"UTC"` | Time zone for local days, e.g. `Europe/Helsinki` |
 | writesEnabled | bool | `false` | Allow scheduling and removing recordings. There is no login: anyone who can reach the service can then do so |

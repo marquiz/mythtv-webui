@@ -33,7 +33,7 @@ The server reads its configuration from the environment:
 | `REPLAY_NOW` | | Replay only: the server's clock at startup, e.g. `2026-10-25T12:00:00+02:00` |
 | `WRITES_ENABLED` | `false` | Allow recording a showing or a series, skipping a showing, and removing such rules. Anyone who can reach the server can then do so. Ignored in replay mode |
 | `RECORDING_OPTIONS_MAIN` | `group` | Recording options that are always visible, separated by commas |
-| `RECORDING_OPTIONS_MORE` | all others | Recording options under "More options". Those in neither list are hidden. `none` is an empty list |
+| `RECORDING_OPTIONS_MORE` | the others, except `startEarly`, `endLate` and `priority` | Recording options under "More options". Those in neither list are hidden. `none` is an empty list |
 | `REFRESH_INTERVAL` | `5m` | How often the guide data is reloaded |
 | `BACKEND_TIMEOUT` | `8s` | Timeout of each MythTV call |
 | `NATIVE_UI_URL` | | Public URL of MythTV's own web app |

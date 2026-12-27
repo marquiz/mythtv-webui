@@ -5,11 +5,13 @@ import { addRule, ApiError, deleteRule, getDetails, getGuide, getMode, getUpcomi
 import type { Details, Mode, UpcomingReply, WriteReply } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
 import { GuideLoader } from './loader'
+import type { OptionValues } from './options'
 import { dayKey } from './time'
 
 /** A change to the recording schedule. */
 export type Change =
-  | { kind: 'recordShowing' | 'recordSeries' | 'skip'; channelId: number; start: string }
+  | { kind: 'recordShowing' | 'recordSeries'; channelId: number; start: string; options: OptionValues }
+  | { kind: 'skip'; channelId: number; start: string }
   | { kind: 'removeRule'; ruleId: number }
 
 /** The message shown after a change. Failed changes can be retried. */
@@ -24,14 +26,10 @@ const PENDING_RELOAD = 65_000
 function send(c: Change): Promise<WriteReply> {
   if (c.kind === 'removeRule') return deleteRule(c.ruleId)
   const programme = { channelId: c.channelId, start: c.start }
-  switch (c.kind) {
-    case 'recordShowing':
-      return addRule({ ...programme, type: 'single' })
-    case 'recordSeries':
-      return addRule({ ...programme, type: 'all' })
-    case 'skip':
-      return addRule({ ...programme, type: 'dontRecord' })
-  }
+  if (c.kind === 'skip') return addRule({ ...programme, type: 'dontRecord' })
+  const { oneShowing, ...options } = c.options
+  if (c.kind === 'recordShowing') return addRule({ ...programme, type: 'single', options })
+  return addRule({ ...programme, type: oneShowing ? 'one' : 'all', options })
 }
 
 export class Store {

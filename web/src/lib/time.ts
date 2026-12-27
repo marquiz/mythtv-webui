@@ -22,6 +22,11 @@ export function formatDay(t: Date): string {
   return `${weekdayFormat.format(t)} ${dateFormat.format(t)}`
 }
 
+/** Formats the weekday in English, like the rest of the UI's text. */
+export function formatWeekday(t: Date): string {
+  return t.toLocaleDateString('en-GB', { weekday: 'long' })
+}
+
 /** Formats a duration in minutes, e.g. "1 h 35 min". */
 export function formatDuration(minutes: number): string {
   const m = Math.round(minutes)

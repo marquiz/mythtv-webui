@@ -19,6 +19,16 @@ nativeUIURL: ""
 # can reach the service can then do so
 writesEnabled: false
 
+# Where the UI shows the options for recording. Those in neither list are
+# hidden. The names are group, thisChannel, thisTime, thisWeekday, thisEpisode,
+# oneShowing, repeats, keepAtMost, startEarly, endLate, priority and autoExpire
+recordingOptions:
+  # -- Options that are always visible
+  main: [group]
+  # -- (list) Options under "More options"
+  # @default -- the others, except `startEarly`, `endLate` and `priority`
+  more:
+
 # -- Time zone for local days, e.g. `Europe/Helsinki`
 timezone: UTC
 

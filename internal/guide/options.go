@@ -27,6 +27,9 @@ var AllOptions = []Option{
 	OptionPriority, OptionAutoExpire, OptionCustomRule,
 }
 
+// hiddenByDefault are the options that are shown only if configured.
+var hiddenByDefault = []Option{OptionStartEarly, OptionEndLate, OptionPriority}
+
 // InvalidOption is returned for a recording option with a wrong value.
 type InvalidOption struct {
 	Option  Option
@@ -210,7 +213,8 @@ const noOptions = "none"
 
 // ParseOptionLayout reads the lists of the options that are always visible
 // and of those under "More options", as comma-separated names. By default
-// the group is always visible, and every other option is under "More options".
+// the group is always visible, and the others are under "More options" apart
+// from hiddenByDefault.
 func ParseOptionLayout(main, more string) (OptionLayout, error) {
 	if main == "" {
 		main = string(OptionGroup)
@@ -227,7 +231,7 @@ func ParseOptionLayout(main, more string) (OptionLayout, error) {
 	}
 	layout.More = []Option{}
 	for _, option := range AllOptions {
-		if !seen[option] {
+		if !seen[option] && !slices.Contains(hiddenByDefault, option) {
 			layout.More = append(layout.More, option)
 		}
 	}

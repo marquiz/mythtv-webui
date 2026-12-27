@@ -43,7 +43,7 @@ export interface Post {
   params: Record<string, unknown>
 }
 
-const ruleTypes: Record<number, string> = { 1: 'Single Record', 4: 'Record All', 5: 'Record Weekly', 8: 'Do not Record' }
+const ruleTypes: Record<number, string> = { 1: 'Single Record', 4: 'Record All', 5: 'Record Weekly', 6: 'Record One', 8: 'Do not Record' }
 
 function readFixture(name: string) {
   return JSON.parse(readFileSync(`${FIXTURES}/${name}`, 'utf8'))
@@ -53,6 +53,8 @@ export class MockMythTV {
   posts: Post[] = []
   /** Answer writes with an error. */
   fail = false
+  /** Fail to list the recording groups. */
+  failGroups = false
   /** Delay of each write, in ms. */
   delay = 0
   private channels = new Map<number, Channel>()
@@ -158,6 +160,9 @@ export class MockMythTV {
       }
       case '/Dvr/GetUpcomingList':
         return send({ ProgramList: { Programs: this.upcoming } })
+      case '/Dvr/GetRecGroupList':
+        if (this.failGroups) return fail('DATABASE ERROR')
+        return send({ RecGroupList: ['Default', 'Films', 'LiveTV', 'Series'] })
       case '/Dvr/GetRecordSchedule': {
         const id = Number(q.get('RecordId')) || this.entry(chanId, start)?.Recording?.RecordId
         if (id) {
@@ -177,6 +182,7 @@ export class MockMythTV {
             Type: 'Not Recording',
             SearchType: 'None',
             RecGroup: 'Films',
+            DupMethod: 'Subtitle and Description',
           },
         })
       }
@@ -191,6 +197,7 @@ export class MockMythTV {
     switch (path) {
       case '/Dvr/AddRecordSchedule': {
         const all = params.Type === 'Record All'
+        const recType = Number(Object.keys(ruleTypes).find((n) => ruleTypes[Number(n)] === params.Type))
         this.rules.set(id, { Id: id, Title: String(params.Title), Type: String(params.Type), SearchType: 'None' })
         for (const ch of this.channels.values()) {
           for (const p of ch.Programs) {
@@ -199,7 +206,7 @@ export class MockMythTV {
             this.upcoming.push({
               ...p,
               Channel: { ChanId: ch.ChanId, CallSign: ch.CallSign },
-              Recording: { Status: -1, StatusName: 'Will Record', RecordId: id, RecType: all ? 4 : 1 },
+              Recording: { Status: -1, StatusName: 'Will Record', RecordId: id, RecType: recType },
             })
           }
         }

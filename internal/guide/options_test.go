@@ -77,13 +77,15 @@ func TestOptionsFromAndBack(t *testing.T) {
 }
 
 func TestParseOptionLayout(t *testing.T) {
-	rest := slices.DeleteFunc(slices.Clone(AllOptions), func(o Option) bool { return o == OptionGroup })
+	rest := []Option{OptionThisChannel, OptionThisTime, OptionThisWeekday, OptionThisEpisode,
+		OptionOneShowing, OptionRepeats, OptionKeepAtMost, OptionAutoExpire, OptionCustomRule}
 	tests := []struct {
 		main, more         string
 		wantMain, wantMore []Option
 	}{
 		{"", "", []Option{OptionGroup}, rest},
-		{"none", "", []Option{}, AllOptions},
+		{"none", "", []Option{}, append([]Option{OptionGroup}, rest...)},
+		{"group,priority", "", []Option{OptionGroup, OptionPriority}, rest},
 		{"none", "none", []Option{}, []Option{}},
 		{"", "none", []Option{OptionGroup}, []Option{}},
 		{"group, endLate", "thisChannel,customRule",

@@ -10,6 +10,7 @@
   import Search from './components/Search.svelte'
   import Settings from './components/Settings.svelte'
   import Upcoming from './components/Upcoming.svelte'
+  import { getRuleOptions } from './lib/api'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -288,6 +289,7 @@
         changing={store.changing}
         onChange={(c) => store.change(c, selected)}
         load={(ch, start) => store.getDetails(ch, start)}
+        loadOptions={getRuleOptions}
         onClose={() => router.closeDetails()}
         onShowInGuide={route.view === 'guide' ? undefined : showInGuide}
         onChannelDay={(p) => router.go({ view: 'channel', ch: p.channelId, t: new Date(p.start) })}

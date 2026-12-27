@@ -8,11 +8,13 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
+  import RecordingOptions from './RecordingOptions.svelte'
   import StatusIcon from './StatusIcon.svelte'
-  import type { Action, Channel, Details, Mode, Programme, RuleType } from '../lib/api.gen'
+  import type { Action, Channel, Details, Mode, OptionsReply, Programme, RuleType } from '../lib/api.gen'
   import { ApiError } from '../lib/api'
   import { genreLabels } from '../lib/genre'
-  import { formatDay, formatDuration, formatTime, minutesBetween } from '../lib/time'
+  import { describeSeries, type OptionValues } from '../lib/options'
+  import { formatDay, formatDuration, formatTime, formatWeekday, minutesBetween } from '../lib/time'
   import type { Change } from '../lib/store.svelte'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -25,6 +27,7 @@
     version,
     changing,
     load,
+    loadOptions,
     onChange,
     onClose,
     onShowInGuide,
@@ -41,6 +44,7 @@
     /** The change being made to the schedule, if any. */
     changing: Change | null
     load: (channelId: number, start: string) => Promise<Details>
+    loadOptions: (channelId: number, start: string) => Promise<OptionsReply>
     onChange: (c: Change) => void
     onClose: () => void
     /** Set outside the guide view. */
@@ -114,8 +118,15 @@
     return `${mode.nativeUrl.replace(/\/$/, '')}/dashboard/program-guide?${q}`
   })
 
-  function change(kind: 'recordShowing' | 'recordSeries' | 'skip') {
-    onChange({ kind, channelId: programme.channelId, start: programme.start })
+  /** The recording options that the user has changed. */
+  let options = $state<OptionValues>({})
+
+  function record(kind: 'recordShowing' | 'recordSeries') {
+    onChange({ kind, channelId: programme.channelId, start: programme.start, options })
+  }
+
+  function skip() {
+    onChange({ kind: 'skip', channelId: programme.channelId, start: programme.start })
   }
 
   function removeRule() {
@@ -159,6 +170,7 @@
 
   const start = $derived(new Date(programme.start))
   const end = $derived(shown ? new Date(shown.end) : null)
+  const channelName = $derived(channel?.name ?? `Channel ${programme.channelId}`)
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
@@ -205,7 +217,7 @@
   <div class="body">
     {#if details?.subtitle}<p class="subtitle">{details.subtitle}</p>{/if}
     <p class="when">
-      {channel?.name ?? `Channel ${programme.channelId}`} · {formatDay(start)}
+      {channelName} · {formatDay(start)}
       {formatTime(start)}{#if end}–{formatTime(end)}{/if}
     </p>
     <p class="facts">
@@ -257,19 +269,33 @@
           <button onclick={() => (confirming = false)}>Keep</button>
         </div>
       {:else}
-        {#if actions.includes('recordShowing')}
-          <button class="primary" disabled={changing !== null} onclick={() => change('recordShowing')}>
-            {@render label('recordShowing', 'Record this showing')}
-          </button>
-        {/if}
-        {#if actions.includes('recordSeries')}
-          <button disabled={changing !== null} onclick={() => change('recordSeries')}>
-            {@render label('recordSeries', 'Record series')}
-          </button>
-          <p class="note">Matches by title: every showing of “{fullTitle}” on any channel.</p>
+        {#if mode && details && actions.includes('recordShowing')}
+          {#key `${programme.channelId}@${programme.start}`}
+            <RecordingOptions
+              layout={mode.options}
+              channel={channelName}
+              weekday={formatWeekday(start)}
+              time={formatTime(start)}
+              hasDescription={!!details.description}
+              bind:choice={options}
+              load={() => loadOptions(programme.channelId, programme.start)}
+            >
+              {#snippet buttons(values)}
+                <button class="primary" disabled={changing !== null} onclick={() => record('recordShowing')}>
+                  {@render label('recordShowing', 'Record this showing')}
+                </button>
+                <button disabled={changing !== null} onclick={() => record('recordSeries')}>
+                  {@render label('recordSeries', 'Record series')}
+                </button>
+                <p class="note">
+                  {describeSeries(fullTitle, values, channelName, formatWeekday(start), formatTime(start))}
+                </p>
+              {/snippet}
+            </RecordingOptions>
+          {/key}
         {/if}
         {#if actions.includes('skip')}
-          <button disabled={changing !== null} onclick={() => change('skip')}>
+          <button disabled={changing !== null} onclick={skip}>
             {@render label('skip', "Don't record this showing")}
           </button>
         {/if}

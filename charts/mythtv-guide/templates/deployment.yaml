@@ -37,6 +37,17 @@ spec:
             {{- end }}
             - name: WRITES_ENABLED
               value: {{ .Values.writesEnabled | quote }}
+            {{- /* A list that is not set is left to the server; "none" is an empty one. */}}
+            {{- with .Values.recordingOptions }}
+            {{- if kindIs "slice" .main }}
+            - name: RECORDING_OPTIONS_MAIN
+              value: {{ join "," .main | default "none" | quote }}
+            {{- end }}
+            {{- if kindIs "slice" .more }}
+            - name: RECORDING_OPTIONS_MORE
+              value: {{ join "," .more | default "none" | quote }}
+            {{- end }}
+            {{- end }}
             - name: TZ
               value: {{ .Values.timezone | quote }}
           ports:

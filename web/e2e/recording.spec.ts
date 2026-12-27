@@ -1,50 +1,5 @@
-// Recording actions, against a server with writes enabled and a fake MythTV
-// that records what it receives. Each test has its own server.
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { createServer, type AddressInfo } from 'node:net'
-import { test as base, expect, type Page } from '@playwright/test'
-import { MockMythTV } from './mock-mythtv'
-
-async function freePort(): Promise<number> {
-  const s = createServer().listen(0, '127.0.0.1')
-  await once(s, 'listening')
-  const port = (s.address() as AddressInfo).port
-  s.close()
-  await once(s, 'close')
-  return port
-}
-
-const test = base.extend<{ mock: MockMythTV; app: string }>({
-  mock: async ({}, use) => {
-    const mock = new MockMythTV()
-    await use(mock)
-    mock.stop()
-  },
-  app: async ({ mock }, use) => {
-    const addr = `127.0.0.1:${await freePort()}`
-    const server = spawn('../bin/mythtv-guide', {
-      env: {
-        BACKEND_URL: await mock.start(),
-        WRITES_ENABLED: 'true',
-        NATIVE_UI_URL: 'http://mythtv.example',
-        TZ: 'Europe/Helsinki',
-        LISTEN_ADDR: addr,
-      },
-      stdio: 'ignore',
-    })
-    await expect
-      .poll(() => fetch(`http://${addr}/api/upcoming`).then((r) => r.status, () => 0))
-      .toBe(200)
-    // Today is loaded first; the tests use tomorrow.
-    const tomorrow = `from=${mock.time('2026-12-26T12:00:00Z')}&to=${mock.time('2026-12-26T21:00:00Z')}`
-    await expect
-      .poll(() => fetch(`http://${addr}/api/guide?${tomorrow}`).then(async (r) => (await r.json()).programmes?.length))
-      .toBeGreaterThan(0)
-    await use(`http://${addr}`)
-    server.kill()
-  },
-})
+// Recording actions, against a fake MythTV.
+import { expect, findUnscheduled, open, test } from './app'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -53,30 +8,6 @@ const recordAll = [1003, '2026-12-26T17:40:00Z'] as const // Sing Along
 const weekly = [1001, '2026-12-26T18:30:00Z'] as const // Late News
 const skipped = [1001, '2026-12-26T17:45:00Z'] as const // Granite Bay
 const single = [1002, '2026-12-26T16:00:00Z'] as const // Winter Tales
-
-/** Opens a programme's details, and returns them. */
-async function open(page: Page, app: string, mock: MockMythTV, [ch, start]: readonly [number, string]) {
-  const at = mock.time(start)
-  const local = new Date(at).toLocaleString('sv-SE', { timeZone: 'Europe/Helsinki' }).slice(0, 16).replace(' ', 'T')
-  await page.goto(`${app}/#/guide?t=${local}&ch=${ch}&p=${ch}@${at}`)
-  const details = page.getByTestId('details')
-  await expect(details.getByRole('button', { name: "Show channel's day" })).toBeVisible()
-  await expect(details.getByText('Loading…')).toHaveCount(0)
-  return details
-}
-
-/** Finds a programme without a rule tomorrow. */
-async function findUnscheduled(app: string, mock: MockMythTV, ch: number) {
-  const from = mock.time('2026-12-26T12:00:00Z')
-  const to = mock.time('2026-12-26T21:00:00Z')
-  const reply = await (await fetch(`${app}/api/guide?from=${from}&to=${to}`)).json()
-  const p = reply.programmes.find(
-    (q: { channelId: number; status: string; start: string }) =>
-      q.channelId === ch && q.status === 'none' && q.start >= from,
-  )
-  expect(p).toBeTruthy()
-  return { ref: [ch, mock.fixtureTime(p.start)] as const, title: p.title as string }
-}
 
 test('records one showing, and cancels it', async ({ page, app, mock }) => {
   const { ref } = await findUnscheduled(app, mock, 1007)
@@ -106,7 +37,7 @@ test('records a series, matched by its full title', async ({ page, app, mock }) 
   const { ref, title } = await findUnscheduled(app, mock, 1007)
   const d = await open(page, app, mock, ref)
   await expect(d).toContainText('Matches by title: every showing of')
-  await expect(d.locator('.note')).toContainText(title)
+  await expect(d.getByText('Matches by title')).toContainText(title)
   await d.getByRole('button', { name: 'Record series' }).click()
   await expect(d).toContainText('(Record All)')
   expect(mock.posts).toHaveLength(1)

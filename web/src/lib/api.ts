@@ -1,6 +1,6 @@
 // Client for the app's own API, on the page's origin.
 
-import type { Details, ErrorReply, GuideReply, Mode, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
+import type { Details, ErrorReply, GuideReply, Mode, OptionsReply, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
 import { toISO } from './time'
 
 /** A failed API call. Status 0 means the server could not be reached. */
@@ -55,6 +55,12 @@ export function getDetails(channelId: number, start: string): Promise<Details> {
 
 export function getUpcoming(): Promise<UpcomingReply> {
   return getJSON('/api/upcoming')
+}
+
+/** Returns the options for recording a programme that has no rule. */
+export function getRuleOptions(channelId: number, start: string): Promise<OptionsReply> {
+  const q = new URLSearchParams({ channelId: String(channelId), start })
+  return getJSON(`/api/rule-options?${q}`)
 }
 
 /**
