@@ -29,6 +29,7 @@
     load,
     loadOptions,
     onChange,
+    onCustomRule,
     onClose,
     onShowInGuide,
     onChannelDay,
@@ -46,6 +47,8 @@
     load: (channelId: number, start: string) => Promise<Details>
     loadOptions: (channelId: number, start: string) => Promise<OptionsReply>
     onChange: (c: Change) => void
+    /** Opens the form for a custom rule for a title. */
+    onCustomRule: (title: string) => void
     onClose: () => void
     /** Set outside the guide view. */
     onShowInGuide?: (p: ProgrammeRef) => void
@@ -265,6 +268,7 @@
           <p id="confirm-text">
             Stop recording every showing of “{details.ruleTitle}”? {upcomingText(details.ruleUpcoming ?? 0)}
           </p>
+          {#if details.ruleExpression}<p class="expression">It matches <code>{details.ruleExpression}</code></p>{/if}
           <button class="primary" onclick={removeRule}>Stop recording series</button>
           <button onclick={() => (confirming = false)}>Keep</button>
         </div>
@@ -273,12 +277,15 @@
           {#key `${programme.channelId}@${programme.start}`}
             <RecordingOptions
               layout={mode.options}
-              channel={channelName}
-              weekday={formatWeekday(start)}
-              time={formatTime(start)}
-              hasDescription={!!details.description}
+              programme={{
+                channel: channelName,
+                weekday: formatWeekday(start),
+                time: formatTime(start),
+                hasDescription: !!details.description,
+              }}
               bind:choice={options}
               load={() => loadOptions(programme.channelId, programme.start)}
+              onCustomRule={() => onCustomRule(shown?.title ?? '')}
             >
               {#snippet buttons(values)}
                 <button class="primary" disabled={changing !== null} onclick={() => record('recordShowing')}>
@@ -448,6 +455,9 @@
     color: var(--muted);
     font-size: 0.85rem;
   }
+  .expression {
+    overflow-wrap: anywhere;
+  }
   .confirm {
     display: flex;
     flex-direction: column;
@@ -468,22 +478,6 @@
     border-radius: 8px;
     text-decoration: none;
     color: inherit;
-  }
-  .spinner {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin-right: 6px;
-    vertical-align: -2px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      rotate: 360deg;
-    }
   }
   .disabled {
     color: var(--muted);

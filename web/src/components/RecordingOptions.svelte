@@ -4,27 +4,32 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import type { Option, OptionLayout, OptionsReply, Repeats } from '../lib/api.gen'
-  import { choose, commonOptions, countChanged, seriesOptions, withCurrent, type OptionValues } from '../lib/options'
+  import {
+    choose,
+    commonOptions,
+    countChanged,
+    programmeOptions,
+    seriesOptions,
+    withCurrent,
+    type OptionValues,
+  } from '../lib/options'
 
   let {
     layout,
-    channel,
-    weekday,
-    time,
-    hasDescription,
+    programme,
     choice = $bindable(),
     load,
+    onCustomRule,
     buttons,
   }: {
     layout: OptionLayout
-    /** The programme's channel, weekday and time, for the labels. */
-    channel: string
-    weekday: string
-    time: string
-    hasDescription: boolean
+    /** The programme to record, for the labels; not set for a custom rule. */
+    programme?: { channel: string; weekday: string; time: string; hasDescription: boolean }
     /** The options that differ from the defaults. */
     choice: OptionValues
     load: () => Promise<OptionsReply>
+    /** Opens the form for a custom rule, where that is possible. */
+    onCustomRule?: () => void
     /** The record buttons, given the values of all options. */
     buttons: Snippet<[OptionValues]>
   } = $props()
@@ -44,8 +49,10 @@
   const values = $derived<OptionValues>({ ...defaults, ...choice })
 
   function isOffered(option: Option): boolean {
+    if (option === 'customRule') return onCustomRule !== undefined
+    if (!programme) return !programmeOptions.includes(option)
     // MythTV recognises an episode by its description.
-    return option !== 'thisEpisode' || hasDescription
+    return option !== 'thisEpisode' || programme.hasDescription
   }
 
   const ordered: Option[] = ['group', ...seriesOptions, ...commonOptions]
@@ -109,14 +116,14 @@
       </select>
     </label>
   {:else if option === 'thisChannel'}
-    {@render check(`Only on ${channel}`, values.thisChannel, (on) => set({ thisChannel: on }))}
+    {@render check(`Only on ${programme?.channel}`, values.thisChannel, (on) => set({ thisChannel: on }))}
   {:else if option === 'thisTime'}
     <!-- The weekday includes the time, so only one of them is on. -->
-    {@render check(`Only at ${time}, any day`, values.thisTime, (on) =>
+    {@render check(`Only at ${programme?.time}, any day`, values.thisTime, (on) =>
       set(on ? { thisTime: true, thisWeekday: false } : { thisTime: false }),
     )}
   {:else if option === 'thisWeekday'}
-    {@render check(`Only on ${weekday}s at ${time}`, values.thisWeekday, (on) =>
+    {@render check(`Only on ${programme?.weekday}s at ${programme?.time}`, values.thisWeekday, (on) =>
       set(on ? { thisWeekday: true, thisTime: false } : { thisWeekday: false }),
     )}
   {:else if option === 'thisEpisode'}
@@ -141,6 +148,8 @@
       set({ keepAtMost: n }),
     )}
     <p class="note">With a limit, the oldest recording is deleted to make room for a new one.</p>
+  {:else if option === 'customRule'}
+    <button type="button" class="custom" onclick={onCustomRule}>Custom rule…</button>
   {:else if option === 'startEarly'}
     {@render number('Start early', values.startEarly, [0, 1, 2, 5, 10, 15, 30, 60], (n) => `${n} min`, (n) =>
       set({ startEarly: n }),
@@ -161,7 +170,7 @@
 {#if failed}
   <p class="failed" role="alert">
     <span>The options could not be loaded. Recording uses the defaults.</span>
-    <button onclick={fetchOptions}>Retry</button>
+    <button type="button" onclick={fetchOptions}>Retry</button>
   </p>
 {:else}
   {#each main as option (option)}
@@ -239,6 +248,10 @@
   .changed {
     color: var(--accent);
     font-weight: 600;
+  }
+  .more .custom {
+    width: 100%;
+    margin-top: 6px;
   }
   h3 {
     margin: 8px 0 0;

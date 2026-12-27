@@ -5,19 +5,20 @@
   import PhoneList from './components/PhoneList.svelte'
   import Scrubber from './components/Scrubber.svelte'
   import Grid from './components/Grid.svelte'
+  import CustomRule from './components/CustomRule.svelte'
   import Details from './components/Details.svelte'
   import ChannelDay from './components/ChannelDay.svelte'
   import Search from './components/Search.svelte'
   import Settings from './components/Settings.svelte'
   import Upcoming from './components/Upcoming.svelte'
-  import { getRuleOptions } from './lib/api'
+  import { getCustomRuleOptions, getRuleOptions } from './lib/api'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
   import { describeFreshness, Refresher } from './lib/refresh'
   import { addDays, dayKey, dayStart, formatDay, formatTime } from './lib/time'
   import { notEnded } from './lib/upcoming'
-  import type { Channel, Programme } from './lib/api.gen'
+  import type { Channel, MatchKind, Programme } from './lib/api.gen'
 
   const router = new Router(browserHistory(), (s) => (route = s))
   let route = $state<ViewState>(router.state)
@@ -98,6 +99,13 @@
 
   const conflictCount = $derived(notEnded(store.upcoming?.conflicts ?? [], now.getTime()).length)
 
+  const canMakeRules = $derived(store.mode?.actions.includes('customRule') ?? false)
+  /** Whether to link to the form for custom rules. */
+  const offerCustomRule = $derived.by((): boolean => {
+    const shown = store.mode?.options
+    return canMakeRules && !!shown && [...shown.main, ...shown.more].includes('customRule')
+  })
+
   /** The open programme as known from the guide or the upcoming list. */
   const known = $derived.by((): Programme | undefined => {
     store.version
@@ -153,6 +161,14 @@
     router.openDetails(p)
   }
 
+  function undoChange() {
+    if (store.notice?.undo) store.change(store.notice.undo, selected)
+  }
+
+  function openCustomRule(match: MatchKind, q: string) {
+    router.go({ view: 'rule', match, q })
+  }
+
   function openSearch() {
     if (route.view !== 'search') router.go({ view: 'search', q: '' })
   }
@@ -193,6 +209,9 @@
       <span>{store.notice.text}</span>
       {#if store.notice.retry}
         <button onclick={retryChange}>Retry</button>
+      {/if}
+      {#if store.notice.undo}
+        <button onclick={undoChange}>Undo</button>
       {/if}
       <button onclick={() => (store.notice = null)}>Dismiss</button>
     </div>
@@ -268,8 +287,29 @@
         now={now.getTime()}
         onQuery={(q) => router.update({ q })}
         onOpen={openProgramme}
+        onCustomRule={offerCustomRule ? () => openCustomRule('contains', route.q.trim()) : undefined}
         onBack={() => router.go({ view: 'guide' })}
       />
+    {:else if route.view === 'rule' && store.mode && canMakeRules}
+      <CustomRule
+        kind={route.match}
+        text={route.q}
+        mode={store.mode}
+        channels={store.version >= 0 ? store.data.channels : []}
+        data={store.data}
+        version={store.version}
+        loading={daysMissing}
+        now={now.getTime()}
+        changing={store.changing}
+        loadOptions={getCustomRuleOptions}
+        onEdit={(change) => router.update(change)}
+        onChange={(c) => store.change(c, selected)}
+        onSaved={() => router.go({ view: 'upcoming' })}
+        onOpen={openProgramme}
+        onBack={() => router.go({ view: 'guide' })}
+      />
+    {:else if route.view === 'rule'}
+      <p class="edge" role="status">Scheduling disabled</p>
     {:else if route.view === 'settings'}
       <Settings
         channels={store.version >= 0 ? store.data.channels : []}
@@ -290,6 +330,7 @@
         onChange={(c) => store.change(c, selected)}
         load={(ch, start) => store.getDetails(ch, start)}
         loadOptions={getRuleOptions}
+        onCustomRule={(title) => openCustomRule('startsWith', title)}
         onClose={() => router.closeDetails()}
         onShowInGuide={route.view === 'guide' ? undefined : showInGuide}
         onChannelDay={(p) => router.go({ view: 'channel', ch: p.channelId, t: new Date(p.start) })}

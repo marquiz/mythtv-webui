@@ -34,6 +34,7 @@ interface Rule {
   Title: string
   Type: string
   SearchType: string
+  Description?: string
   /** The rule's ID that a don't-record override replaces. */
   parent?: Recording
 }
@@ -47,6 +48,27 @@ const ruleTypes: Record<number, string> = { 1: 'Single Record', 4: 'Record All',
 
 function readFixture(name: string) {
   return JSON.parse(readFileSync(`${FIXTURES}/${name}`, 'utf8'))
+}
+
+/**
+ * Evaluates an expression as the database would, for the only form that the
+ * tests use: a LIKE on the title, and perhaps a call sign.
+ */
+function powerSearch(expression: string): (p: Program, callSign: string) => boolean {
+  const string = "'((?:[^']|'')*)'"
+  const form = new RegExp(`^program\\.title LIKE ${string}( ESCAPE '!')?(?: AND channel\\.callsign = ${string})?$`)
+  const m = form.exec(expression)
+  if (!m) throw new Error(`unexpected expression ${expression}`)
+  const unquote = (s: string) => s.replaceAll("''", "'")
+  let pattern = ''
+  const parts = unquote(m[1]).match(m[2] ? /!.|./gu : /./gu) ?? []
+  for (const part of parts) {
+    if (part === '%') pattern += '.*'
+    else if (part === '_') pattern += '.'
+    else pattern += part.at(-1)!.replace(/[.*+?^${}()|[\]\\]/, '\\$&')
+  }
+  const title = new RegExp(`^${pattern}$`, 'iu')
+  return (p, callSign) => title.test(p.Title) && (m[3] === undefined || callSign === unquote(m[3]))
 }
 
 export class MockMythTV {
@@ -113,9 +135,11 @@ export class MockMythTV {
     return new Date(Date.parse(time) - this.shift).toISOString().replace('.000Z', 'Z')
   }
 
-  /** Makes a rule a power search, as in rules made in MythTV itself. */
-  makePowerSearch(ruleId: number) {
-    this.rules.get(ruleId)!.SearchType = 'Power Search'
+  /** Makes a rule a search, as in rules made in MythTV itself. */
+  makeSearch(ruleId: number, type: 'Power Search' | 'Keyword Search', expression: string) {
+    const rule = this.rules.get(ruleId)!
+    rule.SearchType = type
+    rule.Description = expression
   }
 
   private move(p: Program): Program {
@@ -138,6 +162,9 @@ export class MockMythTV {
       this.posts.push({ path: url.pathname, params })
       if (this.delay) await new Promise((resolve) => setTimeout(resolve, this.delay))
       if (this.fail) return fail('DATABASE ERROR')
+      if (String(params.Description).includes('program.nope')) {
+        return fail("Invalid SQL Where clause.Unknown column 'program.nope' in 'WHERE'")
+      }
       return send(this.write(url.pathname, params))
     }
 
@@ -163,7 +190,12 @@ export class MockMythTV {
       case '/Dvr/GetRecGroupList':
         if (this.failGroups) return fail('DATABASE ERROR')
         return send({ RecGroupList: ['Default', 'Films', 'LiveTV', 'Series'] })
+      case '/Dvr/GetRecordScheduleList':
+        return send({ RecRuleList: { RecRules: [...this.rules.values()] } })
       case '/Dvr/GetRecordSchedule': {
+        if (q.get('Template')) {
+          return send({ RecRule: { Id: -1, Type: 'Not Recording', SearchType: 'None', RecGroup: 'Default' } })
+        }
         const id = Number(q.get('RecordId')) || this.entry(chanId, start)?.Recording?.RecordId
         if (id) {
           const rule = this.rules.get(id)
@@ -198,10 +230,20 @@ export class MockMythTV {
       case '/Dvr/AddRecordSchedule': {
         const all = params.Type === 'Record All'
         const recType = Number(Object.keys(ruleTypes).find((n) => ruleTypes[Number(n)] === params.Type))
-        this.rules.set(id, { Id: id, Title: String(params.Title), Type: String(params.Type), SearchType: 'None' })
+        const search = params.SearchType === 'Power Search' ? powerSearch(String(params.Description)) : null
+        this.rules.set(id, {
+          Id: id,
+          Title: String(params.Title),
+          Type: String(params.Type),
+          SearchType: String(params.SearchType),
+          Description: String(params.Description ?? ''),
+        })
         for (const ch of this.channels.values()) {
           for (const p of ch.Programs) {
-            const matches = all ? p.Title === params.Title : ch.ChanId === chanId && p.StartTime === start
+            let matches = ch.ChanId === chanId && p.StartTime === start
+            if (all) matches = p.Title === params.Title
+            // An older rule keeps its programmes.
+            if (search) matches = search(p, ch.CallSign) && !this.entry(ch.ChanId, p.StartTime)
             if (!matches || Date.parse(p.EndTime) < Date.now()) continue
             this.upcoming.push({
               ...p,

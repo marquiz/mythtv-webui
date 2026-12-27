@@ -26,7 +26,8 @@ customExpressions: false
 
 # Where the UI shows the options for recording. Those in neither list are
 # hidden. The names are group, thisChannel, thisTime, thisWeekday, thisEpisode,
-# oneShowing, repeats, keepAtMost, startEarly, endLate, priority and autoExpire
+# oneShowing, repeats, keepAtMost, startEarly, endLate, priority, autoExpire
+# and customRule, which is the link to the form for custom rules
 recordingOptions:
   # -- Options that are always visible
   main: [group]

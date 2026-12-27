@@ -91,8 +91,19 @@ test('removing a series asks first', async ({ page, app, mock }) => {
   expect(mock.posts).toEqual([{ path: '/Dvr/RemoveRecordSchedule', params: { RecordId: 9003 } }])
 })
 
+test('removes a power search, and shows what it matches', async ({ page, app, mock }) => {
+  mock.makeSearch(9003, 'Power Search', "program.title LIKE 'Sing%'")
+  const d = await open(page, app, mock, recordAll)
+  await d.getByRole('button', { name: 'Stop recording series' }).click()
+  const confirm = d.getByTestId('confirm')
+  await expect(confirm).toContainText("It matches program.title LIKE 'Sing%'")
+  await confirm.getByRole('button', { name: 'Stop recording series' }).click()
+  await expect(d.getByRole('button', { name: 'Record series' })).toBeVisible()
+  expect(mock.posts).toEqual([{ path: '/Dvr/RemoveRecordSchedule', params: { RecordId: 9003 } }])
+})
+
 test('other rules link to MythTV instead', async ({ page, app, mock }) => {
-  mock.makePowerSearch(9003)
+  mock.makeSearch(9003, 'Keyword Search', 'along')
   for (const [ref, rule] of [
     [weekly, 'Record Weekly'],
     [recordAll, 'Record All'],

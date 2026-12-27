@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Channel, Programme } from './api.gen'
 import { GuideData } from './guide-data'
-import { searchTitles } from './search'
+import { matchTitles, searchTitles } from './search'
 
 const one: Channel = { id: 1, number: '1', name: 'One' }
 const two: Channel = { id: 2, number: '2', name: 'Two' }
@@ -71,5 +71,26 @@ describe('searchTitles', () => {
       prog(2, 'News c', '18:00', '19:00'),
     ]
     expect(titles(programmes, 'news')).toEqual(['News a', 'News b', 'News c'])
+  })
+})
+
+describe('matchTitles', () => {
+  const data = guide([
+    prog(1, 'Granite Bay', '17:00', '18:00', '7'),
+    prog(2, 'Granite Bay', '17:00', '18:00', '12'),
+    prog(2, 'The Granite Bay Story', '18:00', '19:00'),
+  ])
+  const count = (kind: 'startsWith' | 'contains', text: string, channels = [one, two]) =>
+    matchTitles(data, channels, kind, text, now).length
+
+  it('matches the start or any part of the title', () => {
+    expect(count('startsWith', 'granite bay')).toBe(2)
+    expect(count('contains', 'granite bay')).toBe(3)
+    expect(count('startsWith', 'granite bay', [two])).toBe(1)
+  })
+
+  it('needs three characters, and has no wildcards', () => {
+    expect(count('contains', 'ba')).toBe(0)
+    expect(count('contains', 'gra%bay')).toBe(0)
   })
 })

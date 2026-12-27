@@ -15,20 +15,27 @@ describe('hash', () => {
 
   it('round-trips each view', () => {
     for (const view of ['guide', 'channel', 'upcoming', 'settings'] as const) {
-      const s: ViewState = { view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4, p: null, q: '' }
+      const s: ViewState = { view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4, p: null, q: '', match: 'startsWith' }
       expect(parseHash(formatHash(s))).toEqual(s)
     }
   })
 
   it('round-trips the search text', () => {
     for (const q of ['yö & päivä', '100% a+b #1?', "it's=x"]) {
-      const s: ViewState = { view: 'search', t: null, ch: null, p: null, q }
+      const s: ViewState = { view: 'search', t: null, ch: null, p: null, q, match: 'startsWith' }
       expect(parseHash(formatHash(s))).toEqual(s)
     }
   })
 
+  it('round-trips a custom rule', () => {
+    const s: ViewState = { view: 'rule', t: null, ch: null, p: null, q: 'Granite & Bay', match: 'contains' }
+    expect(formatHash(s)).toBe('#/rule?m=contains&q=Granite+%26+Bay')
+    expect(parseHash(formatHash(s))).toEqual(s)
+    expect(parseHash('#/rule?m=junk').match).toBe('startsWith')
+  })
+
   it('has the search text only in the search view', () => {
-    expect(formatHash({ view: 'guide', t: null, ch: 4, p: null, q: 'bay' })).toBe('#/guide?ch=4')
+    expect(formatHash({ view: 'guide', t: null, ch: 4, p: null, q: 'bay', match: 'startsWith' })).toBe('#/guide?ch=4')
     expect(parseHash('#/guide?q=bay').q).toBe('')
   })
 

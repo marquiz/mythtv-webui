@@ -17,7 +17,11 @@ export const seriesOptions: Option[] = [
   'oneShowing',
   'repeats',
   'keepAtMost',
+  'customRule',
 ]
+
+/** Options that compare with a programme. */
+export const programmeOptions: Option[] = ['thisChannel', 'thisTime', 'thisWeekday', 'thisEpisode']
 
 /** Options that apply to any recording, after the group. */
 export const commonOptions: Option[] = ['startEarly', 'endLate', 'priority', 'autoExpire']

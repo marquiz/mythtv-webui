@@ -34,6 +34,9 @@ details of a private network, not even in tests, examples or commit messages.
 - Never make a write against a live MythTV backend without asking the user.
 - A recording rule is passed through as raw JSON, so that no template setting
   is lost. Don't turn it into a struct.
+- Custom rules are SQL that MythTV runs. Expressions are built and checked only
+  in `internal/guide/custom.go`, never in the browser, and the user's own are
+  refused unless `CUSTOM_EXPRESSIONS` is set.
 - MythTV details and logic belong in Go; the web code is mostly layout.
 - The API uses UTC. The UI shows local time, and local days can be 23 or 25
   hours long: use the helpers in `web/src/lib/time.ts`.

@@ -4,7 +4,7 @@
   import ProgrammeList from './ProgrammeList.svelte'
   import type { Channel } from '../lib/api.gen'
   import type { GuideData } from '../lib/guide-data'
-  import { MIN_QUERY, searchTitles } from '../lib/search'
+  import { MIN_QUERY, MIN_RULE_TEXT, searchTitles } from '../lib/search'
   import { formatDay } from '../lib/time'
   import { groupByDay } from '../lib/upcoming'
   import type { ProgrammeRef } from '../lib/url'
@@ -18,6 +18,7 @@
     now,
     onQuery,
     onOpen,
+    onCustomRule,
     onBack,
   }: {
     query: string
@@ -30,6 +31,8 @@
     now: number
     onQuery: (q: string) => void
     onOpen: (p: ProgrammeRef) => void
+    /** Opens the form for recording what matches, where that is allowed. */
+    onCustomRule?: () => void
     onBack: () => void
   } = $props()
 
@@ -88,6 +91,9 @@
       {summary}
       {#if loading && !tooShort}Some days are still loading.{/if}
     </p>
+    {#if onCustomRule && query.trim().length >= MIN_RULE_TEXT}
+      <button class="record" onclick={onCustomRule}>Record everything matching…</button>
+    {/if}
   </div>
   <div class="results">
     {#each days as d (d.day.getTime())}
@@ -139,6 +145,9 @@
     margin: 6px 4px;
     color: var(--muted);
     font-size: 0.9rem;
+  }
+  .record {
+    width: 100%;
   }
   .results {
     flex: 1;

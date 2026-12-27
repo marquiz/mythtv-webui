@@ -57,6 +57,11 @@ export function getUpcoming(): Promise<UpcomingReply> {
   return getJSON('/api/upcoming')
 }
 
+/** Returns the options for a custom rule. */
+export function getCustomRuleOptions(): Promise<OptionsReply> {
+  return getJSON('/api/rule-options')
+}
+
 /** Returns the options for recording a programme that has no rule. */
 export function getRuleOptions(channelId: number, start: string): Promise<OptionsReply> {
   const q = new URLSearchParams({ channelId: String(channelId), start })
@@ -66,7 +71,8 @@ export function getRuleOptions(channelId: number, start: string): Promise<Option
 /**
  * Adds a rule for a programme: records this showing ("single"), every
  * showing with its title ("all") or one of them ("one"), or skips this
- * showing of a series ("dontRecord").
+ * showing of a series ("dontRecord"). With `match` it is a custom rule, of the
+ * type "all" or "one".
  */
 export function addRule(req: RuleRequest): Promise<WriteReply> {
   return request('POST', '/api/rules', req)
