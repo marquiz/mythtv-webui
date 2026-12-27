@@ -1,9 +1,9 @@
 <!-- Upcoming recordings: conflicts on top, then what is recording now, then
      the rest by local day. Shows hidden channels too. -->
 <script lang="ts">
-  import StatusIcon from './StatusIcon.svelte'
-  import type { Channel, Programme, UpcomingReply } from '../lib/api.gen'
-  import { formatDay, formatTime } from '../lib/time'
+  import ProgrammeList from './ProgrammeList.svelte'
+  import type { Channel, UpcomingReply } from '../lib/api.gen'
+  import { formatDay } from '../lib/time'
   import { groupUpcoming, notEnded } from '../lib/upcoming'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -25,34 +25,7 @@
   const conflicts = $derived(notEnded(upcoming?.conflicts ?? [], now))
   const groups = $derived(groupUpcoming(upcoming?.recordings ?? [], now))
   const empty = $derived(conflicts.length === 0 && groups.recording.length === 0 && groups.days.length === 0)
-
-  function channelName(id: number): string {
-    return channels.find((c) => c.id === id)?.name ?? `Channel ${id}`
-  }
 </script>
-
-{#snippet list(programmes: Programme[], showDay: boolean)}
-  <ul>
-    {#each programmes as p (`${p.channelId}@${p.start}`)}
-      <li>
-        <button
-          class={['item', 'programme', { airing: p.status === 'recording' }]}
-          data-genre={p.genre}
-          onclick={() => onOpen({ channelId: p.channelId, start: p.start })}
-        >
-          <span class="text">
-            <span class="time">
-              {#if showDay}{formatDay(new Date(p.start))}{/if}
-              {formatTime(new Date(p.start))}–{formatTime(new Date(p.end))} · {channelName(p.channelId)}
-            </span>
-            <span class="title">{p.title}</span>
-          </span>
-          <StatusIcon status={p.status} />
-        </button>
-      </li>
-    {/each}
-  </ul>
-{/snippet}
 
 <div class="upcoming" data-testid="upcoming">
   {#if !upcoming}
@@ -63,19 +36,19 @@
     {#if conflicts.length > 0}
       <section class="conflicts" data-testid="conflicts">
         <h2>Conflicts</h2>
-        {@render list(conflicts, true)}
+        <ProgrammeList programmes={conflicts} {channels} {now} showDay {onOpen} />
       </section>
     {/if}
     {#if groups.recording.length > 0}
       <section>
         <h2>Recording now</h2>
-        {@render list(groups.recording, false)}
+        <ProgrammeList programmes={groups.recording} {channels} {now} {onOpen} />
       </section>
     {/if}
     {#each groups.days as d (d.day.getTime())}
       <section>
         <h2>{formatDay(d.day)}</h2>
-        {@render list(d.programmes, false)}
+        <ProgrammeList programmes={d.programmes} {channels} {now} {onOpen} />
       </section>
     {/each}
   {/if}
@@ -101,33 +74,5 @@
   p {
     padding: 24px 8px;
     margin: 0;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .item {
-    width: 100%;
-    min-height: 60px;
-    padding: 4px 12px 4px 14px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-align: left;
-  }
-  .text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .time {
-    font-size: 0.8rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .title {
-    font-weight: 500;
   }
 </style>

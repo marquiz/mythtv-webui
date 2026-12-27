@@ -73,10 +73,13 @@ for (const viewport of widths) {
     expect(await smallTargets(page), 'details').toEqual([])
     await page.getByRole('button', { name: 'Close', exact: true }).click()
 
-    // Upcoming, the channel's day and settings.
+    // Upcoming, search, the channel's day and settings.
     await page.goto('/#/upcoming')
     await expect(page.getByTestId('upcoming').locator('.item').first()).toBeVisible()
     expect(await smallTargets(page), 'upcoming').toEqual([])
+    await page.goto('/#/search?q=news')
+    await expect(page.getByTestId('search').locator('.item').first()).toBeVisible()
+    expect(await smallTargets(page), 'search').toEqual([])
     await page.goto('/#/channel?ch=1001')
     await expect(page.getByTestId('channel-day')).toBeVisible()
     expect(await smallTargets(page), 'channel day').toEqual([])

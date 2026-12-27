@@ -1,17 +1,17 @@
-// Groups the upcoming list for display: recordings in progress first, then
-// the rest by local day.
+// Groups lists of programmes for display: by local day, and in the upcoming
+// list the recordings in progress first.
 
 import type { Programme } from './api.gen'
 import { dayKey, dayStart } from './time'
 
-export interface UpcomingDay {
+export interface ProgrammeDay {
   day: Date
   programmes: Programme[]
 }
 
 export interface UpcomingGroups {
   recording: Programme[]
-  days: UpcomingDay[]
+  days: ProgrammeDay[]
 }
 
 /** Drops programmes that have ended since the list was fetched. */
@@ -19,21 +19,26 @@ export function notEnded(programmes: Programme[], now: number): Programme[] {
   return programmes.filter((p) => Date.parse(p.end) > now)
 }
 
-/** Groups recordings, which are sorted by start time. */
-export function groupUpcoming(recordings: Programme[], now: number): UpcomingGroups {
-  const out: UpcomingGroups = { recording: [], days: [] }
-  for (const p of notEnded(recordings, now)) {
-    if (p.status === 'recording') {
-      out.recording.push(p)
-      continue
-    }
+/** Groups programmes, which are sorted by start time, by local day. */
+export function groupByDay(programmes: Programme[]): ProgrammeDay[] {
+  const days: ProgrammeDay[] = []
+  for (const p of programmes) {
     const start = new Date(p.start)
-    let last = out.days.at(-1)
+    let last = days.at(-1)
     if (!last || dayKey(last.day) !== dayKey(start)) {
       last = { day: dayStart(start), programmes: [] }
-      out.days.push(last)
+      days.push(last)
     }
     last.programmes.push(p)
   }
-  return out
+  return days
+}
+
+/** Groups recordings, which are sorted by start time. */
+export function groupUpcoming(recordings: Programme[], now: number): UpcomingGroups {
+  const current = notEnded(recordings, now)
+  return {
+    recording: current.filter((p) => p.status === 'recording'),
+    days: groupByDay(current.filter((p) => p.status !== 'recording')),
+  }
 }

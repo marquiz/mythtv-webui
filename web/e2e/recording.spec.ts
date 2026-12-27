@@ -217,3 +217,14 @@ test('the actions are big enough and fit on a phone', async ({ page, app, mock }
     expect(box.x + box.width).toBeLessThanOrEqual(360)
   }
 })
+
+test('recording from the search results updates them', async ({ page, app, mock }) => {
+  const { ref, title } = await findUnscheduled(app, mock, 1007)
+  await page.goto(`${app}/#/search?q=${encodeURIComponent(title)}`)
+  const start = new Date(mock.time(ref[1]))
+  const time = start.toLocaleTimeString('fi-FI', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit' })
+  const item = page.getByTestId('search').locator('.item', { hasText: `${time}–` }).first()
+  await item.click()
+  await page.getByTestId('details').getByRole('button', { name: 'Record this showing' }).click()
+  await expect(item.locator('[data-status="willRecord"]')).toBeVisible()
+})

@@ -49,7 +49,7 @@ for (const viewport of [phone, desktop]) {
 
 test('the conflict count shows in every view', async ({ page }) => {
   await page.setViewportSize(phone)
-  for (const view of ['guide', 'channel?ch=1001', 'upcoming', 'settings']) {
+  for (const view of ['guide', 'channel?ch=1001', 'upcoming', 'search', 'settings']) {
     await page.goto(`/#/${view}`)
     await loaded(page)
     await expect(page.getByTestId('conflict-count')).toHaveText('1')

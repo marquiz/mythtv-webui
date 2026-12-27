@@ -15,9 +15,21 @@ describe('hash', () => {
 
   it('round-trips each view', () => {
     for (const view of ['guide', 'channel', 'upcoming', 'settings'] as const) {
-      const s: ViewState = { view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4, p: null }
+      const s: ViewState = { view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4, p: null, q: '' }
       expect(parseHash(formatHash(s))).toEqual(s)
     }
+  })
+
+  it('round-trips the search text', () => {
+    for (const q of ['yö & päivä', '100% a+b #1?', "it's=x"]) {
+      const s: ViewState = { view: 'search', t: null, ch: null, p: null, q }
+      expect(parseHash(formatHash(s))).toEqual(s)
+    }
+  })
+
+  it('has the search text only in the search view', () => {
+    expect(formatHash({ view: 'guide', t: null, ch: 4, p: null, q: 'bay' })).toBe('#/guide?ch=4')
+    expect(parseHash('#/guide?q=bay').q).toBe('')
   })
 
   it('defaults to the guide at now', () => {

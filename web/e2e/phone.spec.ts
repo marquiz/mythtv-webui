@@ -111,3 +111,15 @@ test('scrubbing moves every row to the new time', async ({ page }) => {
   await expect(scrubber).toContainText(t.slice(11).replace(':', '.'))
   await expectRowsAt(page, local(t))
 })
+
+test('the top bar fits with the replay badge and a conflict', async ({ page }) => {
+  await page.goto('/')
+  await loaded(page)
+  await expect(page.getByTestId('conflict-count')).toBeVisible()
+  await expect(page.getByText('Replay', { exact: true })).toBeVisible()
+  const cut = await page.locator('.title-row').evaluate((row) => {
+    const parts = [...row.querySelectorAll<HTMLElement>('button, .badge, .freshness')]
+    return parts.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent)
+  })
+  expect(cut).toEqual([])
+})

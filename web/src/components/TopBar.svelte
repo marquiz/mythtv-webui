@@ -1,4 +1,5 @@
-<!-- The fixed top bar: day chips, Now, time picker, Upcoming and settings.
+<!-- The fixed top bar: day chips, Now, time picker, search, Upcoming and
+     settings.
      It is outside the scrolling content, so it never scrolls away. -->
 <script lang="ts">
   import { dayKey, formatDay } from '../lib/time'
@@ -15,6 +16,7 @@
     onDay,
     onNow,
     onTime,
+    onSearch,
     onUpcoming,
     onSettings,
     onHome,
@@ -28,6 +30,7 @@
     onDay: (day: Date) => void
     onNow: () => void
     onTime: (hhmm: string) => void
+    onSearch: () => void
     onUpcoming: () => void
     onSettings: () => void
     onHome: () => void
@@ -62,11 +65,26 @@
 
 <header class="topbar">
   <div class="title-row">
-    <button class="home" onclick={onHome}>TV Guide</button>
-    {#if replay}
-      <span class="badge" title="Showing saved data, moved to today">Replay</span>
-    {/if}
-    <span class={['freshness', { stale: freshness.stale }]}>{freshness.label}</span>
+    <div class="brand">
+      <button class="home" onclick={onHome}>TV Guide</button>
+      <div class="state">
+        {#if replay}
+          <span class="badge" title="Showing saved data, moved to today">Replay</span>
+        {/if}
+        <span class={['freshness', { stale: freshness.stale }]}>{freshness.label}</span>
+      </div>
+    </div>
+    <button class="search" onclick={onSearch} aria-label="Search" aria-current={view === 'search' ? 'page' : undefined}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path
+          d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
     <button class="upcoming" onclick={onUpcoming} aria-current={view === 'upcoming' ? 'page' : undefined}>
       Upcoming
       {#if conflictCount > 0}
@@ -145,12 +163,19 @@
       order: 4;
       flex: 1;
     }
-    .upcoming {
+    .search {
       order: 5;
     }
-    .settings {
+    .upcoming {
       order: 6;
     }
+    .settings {
+      order: 7;
+    }
+  }
+  .brand,
+  .state {
+    display: contents;
   }
   .home {
     border: none;
@@ -184,6 +209,10 @@
     position: relative;
     flex: none;
   }
+  .search {
+    flex: none;
+  }
+  .search[aria-current],
   .upcoming[aria-current] {
     border-color: var(--accent);
   }
@@ -228,5 +257,44 @@
     background: var(--surface);
     padding: 0 4px;
     font-variant-numeric: tabular-nums;
+  }
+  /* On a phone the state is a small line under the title, inside the title's
+     touch target. */
+  @media (max-width: 599px) {
+    .brand {
+      display: block;
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .home {
+      width: 100%;
+      padding-bottom: 16px;
+      text-align: left;
+    }
+    .state {
+      position: absolute;
+      left: 4px;
+      right: 0;
+      bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .badge,
+    .freshness {
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+    .badge {
+      padding: 0 4px;
+    }
+    .title-row {
+      gap: 4px;
+    }
+    .title-row > button {
+      padding: 0 8px;
+    }
   }
 </style>

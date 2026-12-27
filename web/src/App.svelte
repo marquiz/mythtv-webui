@@ -7,13 +7,14 @@
   import Grid from './components/Grid.svelte'
   import Details from './components/Details.svelte'
   import ChannelDay from './components/ChannelDay.svelte'
+  import Search from './components/Search.svelte'
   import Settings from './components/Settings.svelte'
   import Upcoming from './components/Upcoming.svelte'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
   import { describeFreshness, Refresher } from './lib/refresh'
-  import { addDays, dayStart, formatDay, formatTime } from './lib/time'
+  import { addDays, dayKey, dayStart, formatDay, formatTime } from './lib/time'
   import { notEnded } from './lib/upcoming'
   import type { Channel, Programme } from './lib/api.gen'
 
@@ -43,6 +44,12 @@
     const out: Date[] = []
     for (let d = first; d.getTime() <= last.getTime(); d = addDays(d, 1)) out.push(d)
     return out
+  })
+
+  /** Some days of the guide are still to be loaded. */
+  const daysMissing = $derived.by((): boolean => {
+    store.version
+    return days.some((d) => !store.data.loadedDays.has(dayKey(d)))
   })
 
   // The grid's time axis: from the first to the end of the last day chip.
@@ -82,8 +89,9 @@
     }
   })
 
-  // Load the day in view when it changes.
+  // Load the day in view when it changes, and any missing days for a search.
   $effect(() => {
+    route.view
     if (loaded) store.ensureDay(selected)
   })
 
@@ -103,7 +111,7 @@
 
   /** Moves to a time; from the views without a time axis, to the guide. */
   function goToTime(t: Date | null) {
-    if (route.view === 'upcoming' || route.view === 'settings') router.go({ view: 'guide', t })
+    if (route.view !== 'guide' && route.view !== 'channel') router.go({ view: 'guide', t })
     else router.update({ t })
   }
 
@@ -144,6 +152,10 @@
     router.openDetails(p)
   }
 
+  function openSearch() {
+    if (route.view !== 'search') router.go({ view: 'search', q: '' })
+  }
+
   function openChannel(ch: number) {
     router.go({ view: 'channel', ch, t: selected })
   }
@@ -162,6 +174,7 @@
     onTime={selectTime}
     {conflictCount}
     view={route.view}
+    onSearch={openSearch}
     onUpcoming={() => router.go({ view: 'upcoming' })}
     onSettings={() => router.go({ view: 'settings' })}
     onHome={() => router.go({ view: 'guide' })}
@@ -243,6 +256,18 @@
         channels={store.version >= 0 ? store.data.channels : []}
         now={now.getTime()}
         onOpen={openProgramme}
+      />
+    {:else if route.view === 'search'}
+      <Search
+        query={route.q}
+        {channels}
+        data={store.data}
+        version={store.version}
+        loading={daysMissing}
+        now={now.getTime()}
+        onQuery={(q) => router.update({ q })}
+        onOpen={openProgramme}
+        onBack={() => router.go({ view: 'guide' })}
       />
     {:else if route.view === 'settings'}
       <Settings

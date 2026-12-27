@@ -1,14 +1,15 @@
 // The view state lives in the URL hash, e.g.
 //   #/guide?t=2026-12-25T18:00&ch=1005&p=1004@2026-12-25T11:25:00Z
 // t is the selected local time, ch the channel in focus and p the open
-// programme (channel ID @ UTC start). Layouts read and write this state, so
+// programme (channel ID @ UTC start). The search view also has its text, q.
+// Layouts read and write this state, so
 // resize, rotation, reload and back/forward restore it.
 
 import { localMinute, parseLocalMinute } from './time'
 
-export type View = 'guide' | 'channel' | 'upcoming' | 'settings'
+export type View = 'guide' | 'channel' | 'upcoming' | 'search' | 'settings'
 
-const views: View[] = ['guide', 'channel', 'upcoming', 'settings']
+const views: View[] = ['guide', 'channel', 'upcoming', 'search', 'settings']
 
 export interface ProgrammeRef {
   channelId: number
@@ -21,10 +22,12 @@ export interface ViewState {
   t: Date | null
   ch: number | null
   p: ProgrammeRef | null
+  /** The text searched for, in the search view. */
+  q: string
 }
 
 export function defaultState(): ViewState {
-  return { view: 'guide', t: null, ch: null, p: null }
+  return { view: 'guide', t: null, ch: null, p: null, q: '' }
 }
 
 export function parseHash(hash: string): ViewState {
@@ -39,12 +42,14 @@ export function parseHash(hash: string): ViewState {
   if (Number.isInteger(ch) && ch > 0) s.ch = ch
   const p = /^(\d+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(q.get('p') ?? '')
   if (p) s.p = { channelId: Number(p[1]), start: p[2] }
+  if (s.view === 'search') s.q = q.get('q') ?? ''
   return s
 }
 
 export function formatHash(s: ViewState): string {
   // Built by hand to keep ":" and "@" readable in the URL.
   const parts: string[] = []
+  if (s.view === 'search' && s.q) parts.push(new URLSearchParams({ q: s.q }).toString())
   if (s.t) parts.push(`t=${localMinute(s.t)}`)
   if (s.ch) parts.push(`ch=${s.ch}`)
   if (s.p) parts.push(`p=${s.p.channelId}@${s.p.start}`)
