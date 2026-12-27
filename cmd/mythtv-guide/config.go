@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
@@ -26,6 +27,7 @@ type config struct {
 	nativeURL         string
 	backendTimeout    time.Duration
 	listenAddr        string
+	logLevel          slog.Level
 	// options tells where the UI shows the recording options.
 	options guide.OptionLayout
 }
@@ -50,6 +52,9 @@ func configFromEnv() (config, error) {
 		return cfg, fmt.Errorf("BACKEND_PASSWORD is set, but BACKEND_USERNAME is missing")
 	}
 	var err error
+	if err = cfg.logLevel.UnmarshalText([]byte(env("LOG_LEVEL", "info"))); err != nil {
+		return cfg, fmt.Errorf("LOG_LEVEL must be debug, info, warn or error, not %q", os.Getenv("LOG_LEVEL"))
+	}
 	if cfg.replayShift, err = boolEnv("REPLAY_SHIFT", true); err != nil {
 		return cfg, err
 	}

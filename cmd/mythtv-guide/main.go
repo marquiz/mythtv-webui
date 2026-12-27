@@ -26,11 +26,15 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	setLogLevel(slog.LevelInfo) // until the configuration is read
 	if err := run(); err != nil {
 		slog.Error("exiting", "error", err)
 		os.Exit(1)
 	}
+}
+
+func setLogLevel(level slog.Level) {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 }
 
 func run() error {
@@ -38,6 +42,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	setLogLevel(cfg.logLevel)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -76,7 +81,7 @@ func capture(ctx context.Context, cfg config, args []string) error {
 	}
 	// Log every MythTV request, to show that only GETs are sent, and the
 	// login if there is one.
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	setLogLevel(slog.LevelDebug)
 	client, err := newClient(cfg, *timeout)
 	if err != nil {
 		return err

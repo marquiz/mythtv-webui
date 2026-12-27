@@ -40,6 +40,7 @@ The server reads its configuration from the environment:
 | `BACKEND_TIMEOUT` | `8s` | Timeout of each MythTV call |
 | `NATIVE_UI_URL` | | Public URL of MythTV's own web app |
 | `LISTEN_ADDR` | `:8080` | Listen address |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. `debug` adds the calls to MythTV and the health checks |
 | `TZ` | system | Time zone for local days |
 
 ### MythTV's login

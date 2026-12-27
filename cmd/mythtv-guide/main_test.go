@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -117,6 +118,20 @@ func TestFixtureSetsLoad(t *testing.T) {
 	}
 	if len(want) != 0 || !types[mythtv.RecTypeWeekly] || !types[mythtv.RecTypeAll] {
 		t.Errorf("synthetic upcoming list lacks statuses %v or rule types (has %v)", want, types)
+	}
+}
+
+func TestLogLevelConfig(t *testing.T) {
+	for value, want := range map[string]slog.Level{"": slog.LevelInfo, "debug": slog.LevelDebug, "warn": slog.LevelWarn} {
+		t.Setenv("LOG_LEVEL", value)
+		cfg, err := configFromEnv()
+		if err != nil || cfg.logLevel != want {
+			t.Errorf("%q: got %v, %v", value, cfg.logLevel, err)
+		}
+	}
+	t.Setenv("LOG_LEVEL", "verbose")
+	if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), "LOG_LEVEL") {
+		t.Errorf("got error %v, want one naming LOG_LEVEL", err)
 	}
 }
 

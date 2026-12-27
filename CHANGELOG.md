@@ -2,7 +2,9 @@
 
 ## v0.3.1
 
-- Successful health checks are no longer logged.
+- Successful health checks are no longer logged by default.
+- `LOG_LEVEL` (`logLevel` in the chart) sets the log level. `debug` shows the
+  calls to MythTV and the health checks.
 
 ## v0.3.0
 

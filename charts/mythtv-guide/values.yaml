@@ -40,6 +40,10 @@ recordingOptions:
   # @default -- the others, except `startEarly`, `endLate` and `priority`
   more:
 
+# -- Log level: `debug`, `info`, `warn` or `error`. `debug` adds the calls to
+# MythTV and the health checks
+logLevel: info
+
 # -- Time zone for local days, e.g. `Europe/Helsinki`
 timezone: UTC
 

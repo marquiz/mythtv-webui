@@ -27,6 +27,7 @@ read-only root filesystem and no service account token.
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. Use `Always` with the rolling `v0.0.0-main` tag |
 | image.repository | string | `"ghcr.io/marquiz/mythtv-guide"` | Image repository |
 | image.tag | string | the chart's `appVersion` | Image tag |
+| logLevel | string | `"info"` | Log level: `debug`, `info`, `warn` or `error`. `debug` adds the calls to MythTV and the health checks |
 | nativeUIURL | string | `""` | Public URL of MythTV's own web app |
 | recordingOptions.main | list | `["group"]` | Options that are always visible |
 | recordingOptions.more | list | the others, except `startEarly`, `endLate` and `priority` | Options under "More options" |
