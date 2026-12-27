@@ -51,6 +51,18 @@ func run() error {
 	return serve(ctx, cfg)
 }
 
+// newClient returns a client for the backend, with a login if configured.
+func newClient(cfg config, timeout time.Duration) (*mythtv.Client, error) {
+	client, err := mythtv.NewClient(cfg.backendURL, timeout)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.backendUsername != "" {
+		client.UseLogin(cfg.backendUsername, cfg.backendPassword)
+	}
+	return client, nil
+}
+
 // capture saves fixtures for replay mode from the live backend.
 func capture(ctx context.Context, cfg config, args []string) error {
 	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
@@ -62,9 +74,10 @@ func capture(ctx context.Context, cfg config, args []string) error {
 	if *out == "" {
 		return errors.New("capture: -out is required")
 	}
-	// Log every MythTV request, to show that only GETs are sent.
+	// Log every MythTV request, to show that only GETs are sent, and the
+	// login if there is one.
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	client, err := mythtv.NewClient(cfg.backendURL, *timeout)
+	client, err := newClient(cfg, *timeout)
 	if err != nil {
 		return err
 	}
@@ -89,7 +102,7 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 	var writer mythtv.Writer // only in live mode with writes enabled
 	switch cfg.mode {
 	case "live":
-		client, err := mythtv.NewClient(cfg.backendURL, cfg.backendTimeout)
+		client, err := newClient(cfg, cfg.backendTimeout)
 		if err != nil {
 			return nil, nil, err
 		}

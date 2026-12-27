@@ -1,7 +1,6 @@
 package mythtv
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -283,7 +282,7 @@ func (w *WriteClient) post(ctx context.Context, path string, params map[string]a
 	if err != nil {
 		return "", err
 	}
-	body, err := w.client.do(ctx, http.MethodPost, path, nil, bytes.NewReader(data))
+	body, err := w.client.do(ctx, http.MethodPost, path, nil, data)
 	if err != nil {
 		return "", err
 	}

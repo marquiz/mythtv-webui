@@ -31,6 +31,18 @@ spec:
           env:
             - name: BACKEND_URL
               value: {{ required "backendURL is required" .Values.backendURL | quote }}
+            {{- with .Values.backendAuth.existingSecret }}
+            - name: BACKEND_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: username
+            - name: BACKEND_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: password
+            {{- end }}
             {{- with .Values.nativeUIURL }}
             - name: NATIVE_UI_URL
               value: {{ . | quote }}

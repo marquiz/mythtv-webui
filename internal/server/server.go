@@ -239,6 +239,8 @@ func toAPIError(err error) *apiError {
 		switch kind {
 		case mythtv.ErrNotFound:
 			return &apiError{status: http.StatusNotFound, msg: "not found", detail: err.Error()}
+		case mythtv.ErrLogin:
+			return &apiError{status: http.StatusBadGateway, msg: "MythTV refused the login", detail: err.Error()}
 		case mythtv.ErrTimeout:
 			return &apiError{status: http.StatusGatewayTimeout, msg: "MythTV did not respond in time", detail: err.Error()}
 		case mythtv.ErrUnreachable:

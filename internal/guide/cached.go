@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/marquiz/mythtv-webui/internal/mythtv"
 )
 
 // cached is a value that is reloaded periodically. If a reload fails, the
@@ -25,6 +27,8 @@ type cached[T any] struct {
 	loaded    bool
 	updatedAt time.Time
 	stale     bool
+	// err is from the last load, if it failed.
+	err error
 }
 
 // get returns the value, its freshness, and false if nothing is loaded yet.
@@ -34,6 +38,17 @@ func (c *cached[T]) get() (T, Freshness, bool) {
 	return c.value, Freshness{UpdatedAt: c.updatedAt, Stale: c.stale}, c.loaded
 }
 
+// notLoaded returns the error to give while nothing is loaded. A refused
+// login is told as such, as waiting does not help.
+func (c *cached[T]) notLoaded() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if kind, ok := mythtv.KindOf(c.err); ok && kind == mythtv.ErrLogin {
+		return c.err
+	}
+	return ErrNotLoaded
+}
+
 // refresh loads the value now with the given load function.
 func (c *cached[T]) refresh(ctx context.Context, load func(context.Context) (T, error)) error {
 	c.loading.Lock()
@@ -41,6 +56,7 @@ func (c *cached[T]) refresh(ctx context.Context, load func(context.Context) (T, 
 	v, err := load(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.err = err
 	if err != nil {
 		c.stale = c.loaded
 		slog.Warn("refresh failed", "data", c.name, "error", err)

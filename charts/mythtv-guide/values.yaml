@@ -12,6 +12,11 @@ image:
 # -- (string) URL of the MythTV backend, e.g. `http://mythtv:6544`. Required
 backendURL: ""
 
+backendAuth:
+  # -- Name of a Secret with the keys `username` and `password`: the MythTV
+  # account that the server logs in with. Needed if MythTV requires a login
+  existingSecret: ""
+
 # -- Public URL of MythTV's own web app
 nativeUIURL: ""
 

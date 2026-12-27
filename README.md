@@ -27,6 +27,7 @@ The server reads its configuration from the environment:
 | Variable | Default | Meaning |
 |---|---|---|
 | `BACKEND_URL` | `http://localhost:6544` | MythTV backend |
+| `BACKEND_USERNAME`, `BACKEND_PASSWORD` | | MythTV account that the server logs in with. See [MythTV's login](#mythtvs-login) |
 | `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
 | `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |
@@ -40,6 +41,23 @@ The server reads its configuration from the environment:
 | `NATIVE_UI_URL` | | Public URL of MythTV's own web app |
 | `LISTEN_ADDR` | `:8080` | Listen address |
 | `TZ` | system | Time zone for local days |
+
+### MythTV's login
+
+MythTV v36 can require a login for its web app and API. The guide then needs an
+account too. To turn it on without downtime:
+
+1. In MythTV's web app, open the users in the dashboard settings. Change the
+   default password of `admin`, and add a user for the guide. Give it a random
+   password that is not used elsewhere, as MythTV does not store passwords
+   safely.
+2. Give the guide the credentials, and check that it still works. It logs in
+   whether or not MythTV requires it, so a wrong password shows up now.
+3. Log in to MythTV's web app as `admin`, and require authentication from all
+   clients.
+
+Other clients of MythTV's HTTP API then have to log in too. This does not add a
+login to the guide itself: anyone who can reach it can still use it.
 
 ## Images
 

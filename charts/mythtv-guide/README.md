@@ -20,6 +20,7 @@ read-only root filesystem and no service account token.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| backendAuth.existingSecret | string | `""` | Name of a Secret with the keys `username` and `password`: the MythTV account that the server logs in with. Needed if MythTV requires a login |
 | backendURL | string | `""` | URL of the MythTV backend, e.g. `http://mythtv:6544`. Required |
 | customExpressions | bool | `false` | With `writesEnabled`, also allow recording rules with one's own SQL expression. MythTV runs it in its database, so allow it only if you trust everyone who can reach the service |
 | image.digest | string | `""` | Image digest, e.g. `sha256:...`. If set, it decides the image, not the tag |

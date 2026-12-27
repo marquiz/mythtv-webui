@@ -11,10 +11,12 @@ import (
 
 // config is read from the environment.
 type config struct {
-	backendURL  string
-	mode        string // live or replay
-	fixturesDir string
-	replayShift bool
+	backendURL string
+	// The guide's MythTV account; empty for no login.
+	backendUsername, backendPassword string
+	mode                             string // live or replay
+	fixturesDir                      string
+	replayShift                      bool
 	// replayNow, if set, is the server's clock at startup in replay mode.
 	replayNow     time.Time
 	writesEnabled bool
@@ -30,14 +32,22 @@ type config struct {
 
 func configFromEnv() (config, error) {
 	cfg := config{
-		backendURL:  env("BACKEND_URL", "http://localhost:6544"),
-		mode:        env("MODE", "live"),
-		fixturesDir: env("FIXTURES_DIR", "fixtures"),
-		nativeURL:   os.Getenv("NATIVE_UI_URL"),
-		listenAddr:  env("LISTEN_ADDR", ":8080"),
+		backendURL:      env("BACKEND_URL", "http://localhost:6544"),
+		backendUsername: os.Getenv("BACKEND_USERNAME"),
+		backendPassword: os.Getenv("BACKEND_PASSWORD"),
+		mode:            env("MODE", "live"),
+		fixturesDir:     env("FIXTURES_DIR", "fixtures"),
+		nativeURL:       os.Getenv("NATIVE_UI_URL"),
+		listenAddr:      env("LISTEN_ADDR", ":8080"),
 	}
 	if cfg.mode != "live" && cfg.mode != "replay" {
 		return cfg, fmt.Errorf("MODE must be live or replay, not %q", cfg.mode)
+	}
+	if cfg.backendUsername != "" && cfg.backendPassword == "" {
+		return cfg, fmt.Errorf("BACKEND_USERNAME is set, but BACKEND_PASSWORD is missing")
+	}
+	if cfg.backendUsername == "" && cfg.backendPassword != "" {
+		return cfg, fmt.Errorf("BACKEND_PASSWORD is set, but BACKEND_USERNAME is missing")
 	}
 	var err error
 	if cfg.replayShift, err = boolEnv("REPLAY_SHIFT", true); err != nil {

@@ -119,3 +119,75 @@ func TestFixtureSetsLoad(t *testing.T) {
 		t.Errorf("synthetic upcoming list lacks statuses %v or rule types (has %v)", want, types)
 	}
 }
+
+func TestCredentialsConfig(t *testing.T) {
+	for _, tc := range []struct{ username, password, missing string }{
+		{"", "", ""},
+		{"guide", "secret", ""},
+		{"guide", "", "BACKEND_PASSWORD is missing"},
+		{"", "secret", "BACKEND_USERNAME is missing"},
+	} {
+		t.Setenv("BACKEND_USERNAME", tc.username)
+		t.Setenv("BACKEND_PASSWORD", tc.password)
+		cfg, err := configFromEnv()
+		if tc.missing != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.missing) || strings.Contains(err.Error(), "secret") {
+				t.Errorf("%+v: got error %v", tc, err)
+			}
+			continue
+		}
+		if err != nil || cfg.backendUsername != tc.username || cfg.backendPassword != tc.password {
+			t.Errorf("%+v: got %+v, %v", tc, cfg, err)
+		}
+	}
+}
+
+// A wrong password is told to the user, and a right one is used.
+func TestLoginToBackend(t *testing.T) {
+	mt := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/Myth/LoginUser" {
+			var params map[string]string
+			json.NewDecoder(r.Body).Decode(&params)
+			token := ""
+			if params["Password"] == "right" {
+				token = "token"
+			}
+			json.NewEncoder(w).Encode(map[string]string{"String": token})
+			return
+		}
+		if r.Header.Get("Authorization") != "token" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Write([]byte(`{"ProgramList": {"Programs": []}, "ProgramGuide": {"Channels": []}}`))
+	}))
+	defer mt.Close()
+
+	for password, want := range map[string]int{"right": http.StatusOK, "wrong": http.StatusBadGateway} {
+		cfg := config{mode: "live", backendURL: mt.URL, backendUsername: "guide", backendPassword: password,
+			refreshInterval: time.Hour, backendTimeout: 5 * time.Second}
+		srv, snap, err := newApp(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		go snap.Run(ctx)
+		// Until the first load is done, the reply is another error.
+		var w *httptest.ResponseRecorder
+		for range 100 {
+			w = httptest.NewRecorder()
+			srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/upcoming", nil))
+			if w.Code == want {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		cancel()
+		if w.Code != want {
+			t.Errorf("%s password: got %d %s", password, w.Code, w.Body)
+		}
+		if want != http.StatusOK && !strings.Contains(w.Body.String(), "refused the login") {
+			t.Errorf("unexpected error %s", w.Body)
+		}
+	}
+}

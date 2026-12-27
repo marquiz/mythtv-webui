@@ -1,6 +1,7 @@
 package mythtv
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -40,12 +41,16 @@ const (
 	ErrTimeout
 	// ErrNotFound means the requested item does not exist.
 	ErrNotFound
+	// ErrLogin means MythTV refused the username or password.
+	ErrLogin
 )
 
 // Error is returned by every failed MythTV call.
 type Error struct {
 	Kind   ErrorKind
 	Detail string
+	// status is the HTTP status, if MythTV answered with an error.
+	status int
 }
 
 func (e *Error) Error() string {
@@ -62,11 +67,13 @@ func KindOf(err error) (ErrorKind, bool) {
 }
 
 // Client calls the MythTV Services API. Its exported methods make only read
-// (GET) calls; see WriteClient for writes.
+// (GET) calls, apart from the login; see WriteClient for writes.
 type Client struct {
 	baseURL *url.URL
 	timeout time.Duration
 	http    *http.Client
+	// login is nil without credentials.
+	login *login
 }
 
 // NewClient returns a client for the backend at baseURL, e.g.
@@ -143,20 +150,44 @@ func (c *Client) GetRaw(ctx context.Context, path string, q url.Values) ([]byte,
 }
 
 // do calls a MythTV endpoint, with a JSON body if reqBody is set. It is the
-// one place for timeout, headers and error mapping.
-func (c *Client) do(ctx context.Context, method, path string, q url.Values, reqBody io.Reader) ([]byte, error) {
+// one place for the timeout and the login.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, reqBody []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
+	token, err := c.sessionToken(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.send(ctx, method, path, q, reqBody, token)
+	var e *Error
+	if token == "" || !errors.As(err, &e) || e.status != http.StatusUnauthorized {
+		return body, err
+	}
+	// The session has ended. MythTV checks it before running the call, so
+	// writes can be repeated too.
+	if token, err = c.sessionToken(ctx, token); err != nil {
+		return nil, err
+	}
+	return c.send(ctx, method, path, q, reqBody, token)
+}
+
+// send makes one request, with a session token unless it is empty. It is the
+// one place for headers and error mapping.
+func (c *Client) send(ctx context.Context, method, path string, q url.Values, reqBody []byte, token string) ([]byte, error) {
 	u := c.baseURL.JoinPath(path)
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), reqBody)
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), bytes.NewReader(reqBody))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if reqBody != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		// MythTV expects the bare token, without a scheme.
+		req.Header.Set("Authorization", token)
 	}
 	slog.Debug("mythtv request", "method", req.Method, "path", path, "query", u.RawQuery)
 
@@ -175,7 +206,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, reqB
 		if msg := errorMessage(body); msg != "" {
 			detail += ": " + msg
 		}
-		return nil, &Error{Kind: ErrBackend, Detail: detail}
+		return nil, &Error{Kind: ErrBackend, Detail: detail, status: resp.StatusCode}
 	}
 	return body, nil
 }

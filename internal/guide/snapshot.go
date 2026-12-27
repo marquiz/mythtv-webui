@@ -237,7 +237,7 @@ func freshness(a, b Freshness) Freshness {
 func (s *Snapshot) Guide(from, to time.Time) (GuideReply, error) {
 	data, gf, ok := s.guide.get()
 	if !ok {
-		return GuideReply{}, ErrNotLoaded
+		return GuideReply{}, s.guide.notLoaded()
 	}
 	sch, sf, schOK := s.schedule.get()
 	now := s.now()
@@ -278,7 +278,7 @@ func (s *Snapshot) Guide(from, to time.Time) (GuideReply, error) {
 func (s *Snapshot) Upcoming() (UpcomingReply, error) {
 	sch, f, ok := s.schedule.get()
 	if !ok {
-		return UpcomingReply{}, ErrNotLoaded
+		return UpcomingReply{}, s.schedule.notLoaded()
 	}
 	now := s.now()
 	reply := UpcomingReply{Recordings: []Programme{}, Conflicts: []Programme{}, Freshness: f}
