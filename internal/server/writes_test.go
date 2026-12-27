@@ -71,6 +71,10 @@ func (b *ruleBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/Dvr/GetRecordSchedule":
 		b.serveRule(w, r)
 		return
+	case "/Dvr/GetRecordScheduleList":
+		rules := slices.Collect(maps.Values(b.rules))
+		json.NewEncoder(w).Encode(map[string]any{"RecRuleList": map[string]any{"RecRules": rules}})
+		return
 	case "/Dvr/GetRecGroupList":
 		if b.fail {
 			mythError(w, "DATABASE ERROR")
@@ -126,6 +130,10 @@ func (b *ruleBackend) serveWrite(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.URL.Path {
 	case "/Dvr/AddRecordSchedule":
+		if params["SearchType"] == "Power Search" {
+			b.addPowerSearch(w, params)
+			return
+		}
 		if !b.stuck {
 			b.rules[50] = map[string]any{"Id": 50, "Type": params["Type"], "SearchType": "None"}
 			start, _ := time.Parse(time.RFC3339, params["StartTime"].(string))
@@ -155,19 +163,51 @@ func (b *ruleBackend) serveWrite(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// addPowerSearch makes rule 60. An expression with "bay" matches two
+// programmes, and one with "nope" is invalid.
+func (b *ruleBackend) addPowerSearch(w http.ResponseWriter, params map[string]any) {
+	expression := params["Description"].(string)
+	if strings.Contains(expression, "nope") {
+		mythError(w, "Invalid SQL Where clause.Unknown column 'nope' in 'WHERE'")
+		return
+	}
+	rule := maps.Clone(params)
+	rule["Id"] = 60
+	b.rules[60] = rule
+	if strings.Contains(expression, "bay") {
+		for hour := 16; hour < 18; hour++ {
+			start := time.Date(2026, 12, 26, hour, 0, 0, 0, time.UTC)
+			b.upcoming = append(b.upcoming, mythtv.Program{
+				StartTime: start, EndTime: start.Add(time.Hour), Title: "Granite Bay",
+				Channel:   &mythtv.Channel{ChanID: 1001},
+				Recording: &mythtv.Recording{Status: mythtv.StatusWillRecord, RecordID: 60, RecType: mythtv.RecTypeAll},
+			})
+		}
+	}
+	io.WriteString(w, `{"uint": 60}`)
+}
+
 // writeServer starts the app with writes enabled. Tomorrow's "Series" is
 // scheduled by rule 20 (Record All), "Weekly" by rule 21 (Record Weekly) and
 // "Search" by rule 22 (a Record All power search). Rules 23 and 24 are
-// Record One, the latter a power search.
+// Record One, the latter a power search, and rule 25 is a keyword search.
 func writeServer(t *testing.T) (*ruleBackend, string) {
+	t.Helper()
+	return writeServerWith(t, false)
+}
+
+// writeServerWith is writeServer with or without own expressions allowed.
+func writeServerWith(t *testing.T, allowExpressions bool) (*ruleBackend, string) {
 	t.Helper()
 	backend := &ruleBackend{mythBackend: testBackend(), rules: map[int]map[string]any{
 		12: {"Id": 12, "Title": "Evening News", "Type": "Single Record", "SearchType": "None"},
 		20: {"Id": 20, "Title": "Series", "Type": "Record All", "SearchType": "None"},
 		21: {"Id": 21, "Title": "Weekly", "Type": "Record Weekly", "SearchType": "None"},
-		22: {"Id": 22, "Title": "Search (Power Search)", "Type": "Record All", "SearchType": "Power Search"},
+		22: {"Id": 22, "Title": "Search (Power Search)", "Type": "Record All", "SearchType": "Power Search",
+			"Description": "program.title LIKE 'S%'"},
 		23: {"Id": 23, "Title": "Once", "Type": "Record One", "SearchType": "None"},
 		24: {"Id": 24, "Title": "Once (Power Search)", "Type": "Record One", "SearchType": "Power Search"},
+		25: {"Id": 25, "Title": "Bay (Keyword Search)", "Type": "Record All", "SearchType": "Keyword Search"},
 		30: {"Id": 30, "Title": "Default (Template)", "Type": "Recording Template", "SearchType": "None"},
 		51: {"Id": 51, "Title": "Series", "Type": "Do not Record", "SearchType": "None"},
 	}}
@@ -193,7 +233,7 @@ func writeServer(t *testing.T) (*ruleBackend, string) {
 	}
 	snap := testSnapshot(t, mt.URL, time.Second, true)
 	srv := New(Config{Mode: "live", Data: snap,
-		Scheduler: guide.NewScheduler(mythtv.NewWriteClient(client), snap, time.Millisecond)})
+		Scheduler: guide.NewScheduler(mythtv.NewWriteClient(client), snap, time.Millisecond, allowExpressions)})
 	app := httptest.NewServer(srv.Handler())
 	t.Cleanup(app.Close)
 	return backend, app.URL
@@ -305,8 +345,8 @@ func TestSkipAndUndo(t *testing.T) {
 
 func TestRemoveRule(t *testing.T) {
 	backend, url := writeServer(t)
-	// Weekly, power search and template rules are left alone.
-	for _, id := range []string{"21", "22", "24", "30"} {
+	// Weekly, keyword search and template rules are left alone.
+	for _, id := range []string{"21", "25", "30"} {
 		wantError(t, send(t, "DELETE", url+"/api/rules/"+id, "", nil), 409, "MythTV")
 	}
 	wantError(t, send(t, "DELETE", url+"/api/rules/999", "", nil), 404, "not found")
@@ -315,19 +355,19 @@ func TestRemoveRule(t *testing.T) {
 		t.Fatalf("unexpected writes %+v", posts)
 	}
 
-	for _, id := range []string{"12", "20", "23"} {
+	for _, id := range []string{"12", "20", "23", "22", "24"} {
 		r := send(t, "DELETE", url+"/api/rules/"+id, "", nil)
 		if r.status != 200 || decode[guide.WriteReply](t, r).Pending {
 			t.Errorf("rule %s: got %d %s", id, r.status, r.body)
 		}
 	}
 	posts := backend.writes()
-	if len(posts) != 3 || posts[0].path != "/Dvr/RemoveRecordSchedule" || posts[0].params["RecordId"] != 12.0 ||
+	if len(posts) != 5 || posts[0].path != "/Dvr/RemoveRecordSchedule" || posts[0].params["RecordId"] != 12.0 ||
 		posts[1].params["RecordId"] != 20.0 || posts[2].params["RecordId"] != 23.0 {
 		t.Errorf("unexpected writes %+v", posts)
 	}
 	up := decode[guide.UpcomingReply](t, do(t, "GET", url+"/api/upcoming"))
-	if len(up.Recordings) != 2 {
+	if len(up.Recordings) != 1 {
 		t.Errorf("unexpected upcoming %+v", up.Recordings)
 	}
 }
@@ -335,14 +375,14 @@ func TestRemoveRule(t *testing.T) {
 func TestAllowedActions(t *testing.T) {
 	_, url := writeServer(t)
 	mode := decode[guide.Mode](t, do(t, "GET", url+"/api/mode"))
-	if !mode.WritesEnabled || len(mode.Actions) != 4 {
+	if !mode.WritesEnabled || len(mode.Actions) != 5 {
 		t.Errorf("unexpected mode %+v", mode)
 	}
 	for start, want := range map[string][]guide.Action{
 		"2026-12-25T16:30:00Z": {guide.ActionRecordShowing, guide.ActionRecordSeries},
 		"2026-12-26T10:00:00Z": {guide.ActionSkip, guide.ActionRemoveRule},
 		"2026-12-26T12:00:00Z": {guide.ActionSkip},
-		"2026-12-26T13:00:00Z": {guide.ActionSkip},
+		"2026-12-26T13:00:00Z": {guide.ActionSkip, guide.ActionRemoveRule},
 		"2026-12-26T14:00:00Z": {guide.ActionSkip, guide.ActionRemoveRule},
 	} {
 		d := decode[guide.Details](t, do(t, "GET", url+"/api/programmes/1001/"+start))
@@ -351,6 +391,9 @@ func TestAllowedActions(t *testing.T) {
 		}
 		if d.Title == "Series" && (d.RuleTitle != "Series" || d.RuleUpcoming != 2) {
 			t.Errorf("unexpected rule %q, %d upcoming", d.RuleTitle, d.RuleUpcoming)
+		}
+		if (d.Title == "Search") != (d.RuleExpression == "program.title LIKE 'S%'") {
+			t.Errorf("%s: unexpected expression %q", d.Title, d.RuleExpression)
 		}
 	}
 }
@@ -459,5 +502,101 @@ func TestOptionsEndpoints(t *testing.T) {
 	wantError(t, do(t, "GET", url+"/api/rule-options"), 502, "DATABASE ERROR")
 	if posts := backend.writes(); len(posts) != 0 {
 		t.Errorf("unexpected writes %+v", posts)
+	}
+}
+
+const byTitle = `{"match": {"kind": "startsWith", "text": "Granite bay", "channelId": 1001}, "type": "all",
+	"options": {"group": "Series", "keepAtMost": 3}}`
+
+func TestCustomRule(t *testing.T) {
+	backend, url := writeServer(t)
+	r := send(t, "POST", url+"/api/rules", byTitle, nil)
+	reply := decode[guide.WriteReply](t, r)
+	if r.status != 200 || reply.RuleID != 60 || reply.Matches == nil || *reply.Matches != 2 || reply.Pending {
+		t.Fatalf("got %d %s", r.status, r.body)
+	}
+	posts := backend.writes()
+	if len(posts) != 1 || posts[0].path != "/Dvr/AddRecordSchedule" {
+		t.Fatalf("unexpected writes %+v", posts)
+	}
+	for name, want := range map[string]any{
+		"Type": "Record All", "SearchType": "Power Search", "Subtitle": "",
+		"Title":       "Granite bay (Power Search)",
+		"Description": "program.title LIKE 'Granite bay%' ESCAPE '!' AND channel.callsign = 'ONE'",
+		"RecGroup":    "Series", "MaxEpisodes": 3.0,
+		// From the template.
+		"EndOffset": 4.0,
+	} {
+		if got := posts[0].params[name]; got != want {
+			t.Errorf("%s: posted %v, want %v", name, got, want)
+		}
+	}
+	if id, ok := posts[0].params["Id"]; ok {
+		t.Errorf("posted the template's ID %v", id)
+	}
+
+	// The same rule again is refused, and it can be removed.
+	wantError(t, send(t, "POST", url+"/api/rules", byTitle, nil), 409, "already records")
+	if r := send(t, "DELETE", url+"/api/rules/60", "", nil); r.status != 200 {
+		t.Errorf("got %d %s", r.status, r.body)
+	}
+	if posts := backend.writes(); len(posts) != 2 {
+		t.Errorf("unexpected writes %+v", posts)
+	}
+}
+
+func TestCustomRuleWithoutMatches(t *testing.T) {
+	_, url := writeServer(t)
+	r := send(t, "POST", url+"/api/rules", `{"match": {"kind": "contains", "text": "nothing"}, "type": "one"}`, nil)
+	reply := decode[guide.WriteReply](t, r)
+	if r.status != 200 || reply.RuleID != 60 || reply.Matches == nil || *reply.Matches != 0 || !reply.Pending {
+		t.Errorf("got %d %s", r.status, r.body)
+	}
+}
+
+func TestInvalidCustomRules(t *testing.T) {
+	backend, url := writeServerWith(t, true)
+	for body, contains := range map[string]string{
+		`{"match": {"kind": "startsWith", "text": "ab"}, "type": "all"}`:                                  "3 to 100",
+		`{"match": {"kind": "startsWith", "text": "a;bc"}, "type": "all"}`:                                "must not contain",
+		`{"match": {"kind": "startsWith", "text": "abc"}, "type": "single"}`:                              "type",
+		`{"match": {"kind": "startsWith", "text": "abc"}}`:                                                "type",
+		`{"match": {"kind": "sounds", "text": "abc"}, "type": "all"}`:                                     "unknown kind",
+		`{"match": {"kind": "startsWith", "text": "abc", "channelId": 9}, "type": "all"}`:                 "channel",
+		`{"match": {"kind": "expression", "text": "1=1"}, "type": "all"}`:                                 "name",
+		`{"match": {"kind": "expression", "name": "x", "text": " "}, "type": "all"}`:                      "1 to 1000",
+		`{"match": {"kind": "expression", "name": "x", "text": "1; DROP"}, "type": "all"}`:                "must not contain",
+		`{"match": {"kind": "contains", "text": "abc"}, "type": "all", "options": {"thisChannel": true}}`: "thisChannel",
+		`{"match": {"kind": "contains", "text": "abc"}, "type": "all", "options": {"group": "Sereis"}}`:   "group",
+	} {
+		wantError(t, send(t, "POST", url+"/api/rules", body, nil), 400, contains)
+	}
+	if posts := backend.writes(); len(posts) != 0 {
+		t.Errorf("unexpected writes %+v", posts)
+	}
+}
+
+func TestOwnExpressions(t *testing.T) {
+	const body = `{"match": {"kind": "expression", "name": "Bays", "text": "program.title LIKE '%bay%'"}, "type": "all"}`
+	backend, url := writeServer(t)
+	wantError(t, send(t, "POST", url+"/api/rules", body, nil), 403, "own expressions are disabled")
+	if posts := backend.writes(); len(posts) != 0 {
+		t.Errorf("unexpected writes %+v", posts)
+	}
+
+	backend, url = writeServerWith(t, true)
+	mode := decode[guide.Mode](t, do(t, "GET", url+"/api/mode"))
+	if !slices.Contains(mode.Actions, guide.ActionExpression) {
+		t.Errorf("unexpected actions %v", mode.Actions)
+	}
+	invalid := strings.Replace(body, "program.title", "nope", 1)
+	wantError(t, send(t, "POST", url+"/api/rules", invalid, nil), 400, "Unknown column")
+	if r := send(t, "POST", url+"/api/rules", body, nil); r.status != 200 {
+		t.Errorf("got %d %s", r.status, r.body)
+	}
+	posts := backend.writes()
+	last := posts[len(posts)-1].params
+	if last["Title"] != "Bays (Power Search)" || last["Description"] != "program.title LIKE '%bay%'" {
+		t.Errorf("unexpected write %+v", last)
 	}
 }

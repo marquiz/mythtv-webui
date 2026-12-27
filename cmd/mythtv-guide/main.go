@@ -117,7 +117,7 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 	})
 	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap, Options: cfg.options}
 	if writer != nil {
-		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second)
+		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second, cfg.customExpressions)
 	}
 	srv := server.New(srvCfg)
 	srv.Handle("/", server.SPAHandler(web.SPA()))

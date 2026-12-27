@@ -21,6 +21,7 @@ read-only root filesystem and no service account token.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | backendURL | string | `""` | URL of the MythTV backend, e.g. `http://mythtv:6544`. Required |
+| customExpressions | bool | `false` | With `writesEnabled`, also allow recording rules with one's own SQL expression. MythTV runs it in its database, so allow it only if you trust everyone who can reach the service |
 | image.digest | string | `""` | Image digest, e.g. `sha256:...`. If set, it decides the image, not the tag |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy. Use `Always` with the rolling `v0.0.0-main` tag |
 | image.repository | string | `"ghcr.io/marquiz/mythtv-guide"` | Image repository |

@@ -46,6 +46,8 @@ func keyOf(p Programme) key {
 // guideData is the guide from MythTV, without the schedule joined in.
 type guideData struct {
 	channels []Channel
+	// callSigns are MythTV's identifiers of the channels, by channel ID.
+	callSigns map[int]string
 	// programmes holds each channel's programmes sorted by start time.
 	programmes map[int][]Programme
 	dataEnd    time.Time
@@ -151,6 +153,10 @@ func (s *Snapshot) addDay(ctx context.Context, data *guideData, day time.Time) (
 	}
 	if data.channels == nil {
 		data.channels = channelsFrom(chans)
+		data.callSigns = map[int]string{}
+		for _, c := range chans {
+			data.callSigns[c.ChanID] = c.CallSign
+		}
 	}
 	count := 0
 	for _, c := range chans {
@@ -320,6 +326,26 @@ func (s *Snapshot) upcomingCount(ruleID int) int {
 		}
 	}
 	return count
+}
+
+// matchCount returns the number of programmes that a rule applies to and
+// that have not ended, whether they will be recorded or not.
+func (s *Snapshot) matchCount(ruleID int) int {
+	sch, _, _ := s.schedule.get()
+	count := 0
+	for _, p := range sch.list {
+		if p.RuleID == ruleID && p.End.After(s.now()) {
+			count++
+		}
+	}
+	return count
+}
+
+// callSign returns the call sign of a visible channel.
+func (s *Snapshot) callSign(channelID int) (string, bool) {
+	data, _, _ := s.guide.get()
+	callSign, ok := data.callSigns[channelID]
+	return callSign, ok && callSign != ""
 }
 
 // refreshSchedule reloads the schedule now, after a write.

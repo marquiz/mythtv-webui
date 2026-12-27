@@ -25,8 +25,14 @@ const errHasRule = notAllowed("the programme already has a recording rule")
 // refreshAttempts is how many times the schedule is reloaded after a write.
 const refreshAttempts = 3
 
-// AllActions are the actions a Scheduler supports.
-var AllActions = []Action{ActionRecordShowing, ActionRecordSeries, ActionSkip, ActionRemoveRule}
+// Actions returns the actions that the scheduler supports.
+func (s *Scheduler) Actions() []Action {
+	actions := []Action{ActionRecordShowing, ActionRecordSeries, ActionSkip, ActionRemoveRule, ActionCustomRule}
+	if s.allowExpressions {
+		actions = append(actions, ActionExpression)
+	}
+	return actions
+}
 
 // Scheduler makes the changes to MythTV's recording rules that the UI
 // offers, and reloads the snapshot's schedule after each.
@@ -35,14 +41,16 @@ type Scheduler struct {
 	snap   *Snapshot
 	// wait is the time before each reload of the schedule.
 	wait time.Duration
+	// allowExpressions allows rules with an expression written by the user.
+	allowExpressions bool
 	// mu makes writes run one at a time, so that a repeated request sees
 	// the result of the first.
 	mu sync.Mutex
 }
 
 // NewScheduler returns a scheduler that writes with w.
-func NewScheduler(w mythtv.Writer, snap *Snapshot, wait time.Duration) *Scheduler {
-	return &Scheduler{writer: w, snap: snap, wait: wait}
+func NewScheduler(w mythtv.Writer, snap *Snapshot, wait time.Duration, allowExpressions bool) *Scheduler {
+	return &Scheduler{writer: w, snap: snap, wait: wait, allowExpressions: allowExpressions}
 }
 
 // isRecurring tells whether rules of a type record several showings.
@@ -54,15 +62,14 @@ func isRecurring(typ string) bool {
 	return false
 }
 
-// isRemovable tells whether the UI may remove a rule. Search rules are left
-// to the native UI even if they are Record All, as they cannot be recreated
-// here.
+// isRemovable tells whether the UI may remove a rule. The types that cannot
+// be created here are left to the native UI.
 func isRemovable(r mythtv.Rule) bool {
 	switch r.Type {
 	case mythtv.RuleTypeSingle, mythtv.RuleTypeDontRecord:
 		return true
 	case mythtv.RuleTypeAll, mythtv.RuleTypeOne:
-		return r.SearchType == mythtv.SearchTypeNone
+		return r.SearchType == mythtv.SearchTypeNone || r.SearchType == mythtv.SearchTypePower
 	}
 	return false
 }
@@ -134,8 +141,8 @@ func (s *Scheduler) Skip(ctx context.Context, channelID int, start time.Time) (W
 	return s.programmeReply(channelID, start, done), nil
 }
 
-// RemoveRule removes a single, don't-record, or title-based Record All or
-// Record One rule.
+// RemoveRule removes a single, don't-record, or title-based or power search
+// Record All or Record One rule.
 func (s *Scheduler) RemoveRule(ctx context.Context, id int) (WriteReply, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -147,6 +154,7 @@ func (s *Scheduler) RemoveRule(ctx context.Context, id int) (WriteReply, error) 
 	if !isRemovable(rule) {
 		return WriteReply{}, notAllowed("this type of rule can only be changed in MythTV")
 	}
+	logRemoval(rule)
 	if err := s.writer.RemoveRule(ctx, id); err != nil {
 		return WriteReply{}, err
 	}
@@ -218,6 +226,9 @@ func (s *Scheduler) AddActions(ctx context.Context, d *Details) error {
 		d.Actions = append(d.Actions, ActionRemoveRule)
 		d.RuleTitle = rule.Title
 		d.RuleUpcoming = s.snap.upcomingCount(d.RuleID)
+		if rule.SearchType == mythtv.SearchTypePower {
+			d.RuleExpression = rule.Description
+		}
 	}
 	return nil
 }

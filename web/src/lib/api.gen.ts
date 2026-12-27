@@ -100,6 +100,11 @@ export interface Details extends Programme {
    */
   ruleTitle?: string;
   ruleUpcoming?: number /* int */;
+  /**
+   * RuleExpression is the expression of such a rule if it is a power
+   * search.
+   */
+  ruleExpression?: string;
 }
 /**
  * Action is a write that the UI may offer.
@@ -121,13 +126,57 @@ export const ActionSkip = "skip";
  * recording, stops a series or undoes a skip.
  */
 export const ActionRemoveRule = "removeRule";
-export type Action = typeof ActionRecordShowing | typeof ActionRecordSeries | typeof ActionSkip | typeof ActionRemoveRule;
 /**
- * RuleRequest asks for a new rule for a programme.
+ * ActionCustomRule records what matches a text.
+ */
+export const ActionCustomRule = "customRule";
+/**
+ * ActionExpression records what matches an expression written by the
+ * user.
+ */
+export const ActionExpression = "expression";
+export type Action = typeof ActionRecordShowing | typeof ActionRecordSeries | typeof ActionSkip | typeof ActionRemoveRule | typeof ActionCustomRule | typeof ActionExpression;
+/**
+ * MatchKind is how a custom rule matches programmes.
+ */
+export type MatchKind = string;
+export const MatchStartsWith: MatchKind = "startsWith";
+export const MatchContains: MatchKind = "contains";
+/**
+ * MatchExpression is a MythTV power search expression, which is SQL.
+ */
+export const MatchExpression: MatchKind = "expression";
+/**
+ * RuleMatch tells what a custom rule records.
+ */
+export interface RuleMatch {
+  kind: MatchKind;
+  /**
+   * Text is a part of the title, or the expression.
+   */
+  text: string;
+  /**
+   * ChannelID limits a match by title to one channel.
+   */
+  channelId?: number /* int */;
+  /**
+   * Name is the name of a rule with an expression.
+   */
+  name?: string;
+}
+/**
+ * RuleRequest asks for a new rule, for a programme or with Match.
  */
 export interface RuleRequest {
-  channelId: number /* int */;
-  start: string;
+  /**
+   * ChannelID and Start identify the programme.
+   */
+  channelId?: number /* int */;
+  start?: string;
+  /**
+   * Match makes a custom rule, of the type "all" or "one".
+   */
+  match?: RuleMatch;
   /**
    * Type is "single" for this showing, "all" for the series, "one" for
    * one showing of the series, or "dontRecord" to skip this showing of
@@ -239,6 +288,12 @@ export interface WriteReply {
    * for one programme.
    */
   programme?: Programme;
+  /**
+   * RuleID and Matches are the ID of a new custom rule and the number of
+   * upcoming programmes that it matches so far.
+   */
+  ruleId?: number /* int */;
+  matches?: number /* int */;
   /**
    * Pending is set if MythTV accepted the write but has not
    * rescheduled yet.

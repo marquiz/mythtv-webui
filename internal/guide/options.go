@@ -74,6 +74,23 @@ func (o RecordingOptions) check() error {
 	return checkRange(OptionPriority, o.Priority, -maxPriority, maxPriority)
 }
 
+// checkNoProgramme refuses the options that compare with a programme, for a
+// rule that is not made from one.
+func (o RecordingOptions) checkNoProgramme() error {
+	filters := map[Option]*bool{
+		OptionThisChannel: o.ThisChannel,
+		OptionThisTime:    o.ThisTime,
+		OptionThisWeekday: o.ThisWeekday,
+		OptionThisEpisode: o.ThisEpisode,
+	}
+	for option, value := range filters {
+		if value != nil {
+			return &InvalidOption{Option: option, Problem: "needs a programme"}
+		}
+	}
+	return nil
+}
+
 // setIf sets a rule setting if the option for it is given.
 func setIf[T any](setting *T, option *T) {
 	if option != nil {

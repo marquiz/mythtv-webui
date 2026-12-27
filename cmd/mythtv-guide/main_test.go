@@ -23,7 +23,7 @@ func TestReplayIsReadOnly(t *testing.T) {
 	}
 
 	cfg := config{
-		mode: "replay", fixturesDir: dir, replayShift: true, writesEnabled: true,
+		mode: "replay", fixturesDir: dir, replayShift: true, writesEnabled: true, customExpressions: true,
 		refreshInterval: time.Hour, backendTimeout: time.Second,
 		// Replay must not use the backend at all.
 		backendURL: "http://192.0.2.1:6544",

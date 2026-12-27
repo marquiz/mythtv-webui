@@ -27,8 +27,14 @@ type Data interface {
 // Scheduler makes the changes to recording rules.
 type Scheduler interface {
 	Record(ctx context.Context, channelID int, start time.Time, typ guide.RuleType, options guide.RecordingOptions) (guide.WriteReply, error)
+	// RecordMatching makes a custom rule.
+	RecordMatching(ctx context.Context, m guide.RuleMatch, typ guide.RuleType, options guide.RecordingOptions) (guide.WriteReply, error)
 	Skip(ctx context.Context, channelID int, start time.Time) (guide.WriteReply, error)
 	RemoveRule(ctx context.Context, id int) (guide.WriteReply, error)
+	// Actions returns every action that is allowed.
+	Actions() []guide.Action
+	// AllowsExpressions tells whether users may write expressions.
+	AllowsExpressions() bool
 	// AddActions fills in the actions allowed for a programme.
 	AddActions(ctx context.Context, d *guide.Details) error
 	// ProgrammeOptions returns the options for recording a programme, and
@@ -109,7 +115,7 @@ func (s *Server) mode(*http.Request) (guide.Mode, error) {
 	}
 	if s.cfg.Scheduler != nil {
 		mode.WritesEnabled = true
-		mode.Actions = guide.AllActions
+		mode.Actions = s.cfg.Scheduler.Actions()
 	}
 	return mode, nil
 }
@@ -218,6 +224,10 @@ func toAPIError(err error) *apiError {
 	var invalid *guide.InvalidOption
 	if errors.As(err, &invalid) {
 		return &apiError{status: http.StatusBadRequest, msg: "invalid option " + string(invalid.Option), detail: invalid.Problem}
+	}
+	var invalidRule guide.InvalidRule
+	if errors.As(err, &invalidRule) {
+		return &apiError{status: http.StatusBadRequest, msg: "invalid rule", detail: invalidRule.Error()}
 	}
 	if errors.Is(err, guide.ErrNotAllowed) {
 		return &apiError{status: http.StatusConflict, msg: "not possible", detail: err.Error()}

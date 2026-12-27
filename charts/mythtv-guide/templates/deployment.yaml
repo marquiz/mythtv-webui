@@ -37,6 +37,8 @@ spec:
             {{- end }}
             - name: WRITES_ENABLED
               value: {{ .Values.writesEnabled | quote }}
+            - name: CUSTOM_EXPRESSIONS
+              value: {{ .Values.customExpressions | quote }}
             {{- /* A list that is not set is left to the server; "none" is an empty one. */}}
             {{- with .Values.recordingOptions }}
             {{- if kindIs "slice" .main }}

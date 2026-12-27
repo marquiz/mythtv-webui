@@ -27,9 +27,14 @@ type Writer interface {
 	TemplateRule(ctx context.Context) (Rule, error)
 	// RecGroups returns the names of the recording groups.
 	RecGroups(ctx context.Context) ([]string, error)
+	// Rules returns every rule.
+	Rules(ctx context.Context) ([]Rule, error)
 	// AddRule creates a rule of the given type from a new rule returned by
 	// ProgramRule, with its RuleSettings, and returns its ID.
 	AddRule(ctx context.Context, rule Rule, typ string) (int, error)
+	// AddPowerSearch creates a power search from a new rule returned by
+	// TemplateRule, and returns its ID.
+	AddPowerSearch(ctx context.Context, rule Rule, typ, title, expression string) (int, error)
 	// AddDontRecord creates a don't-record override for one showing of a
 	// recurring rule.
 	AddDontRecord(ctx context.Context, chanID int, start time.Time) error
@@ -47,8 +52,13 @@ const (
 	RuleTypeDontRecord = "Do not Record"
 )
 
-// SearchTypeNone is the search type of a rule that matches by title.
-const SearchTypeNone = "None"
+// Search types as MythTV names them.
+const (
+	// SearchTypeNone matches by title.
+	SearchTypeNone = "None"
+	// SearchTypePower matches by the SQL expression in the description.
+	SearchTypePower = "Power Search"
+)
 
 // Bits of RuleSettings.Filter: a rule matches only programmes that share
 // these with the programme it was made from. The numbers are the IDs in
@@ -77,12 +87,14 @@ type RuleSettings struct {
 // Rule is a recording rule. The raw fields are kept, so that a new rule
 // gets every setting of the template, known to this app or not.
 type Rule struct {
-	ID         int       `json:"Id"`
-	Title      string    `json:"Title"`
-	Type       string    `json:"Type"`
-	SearchType string    `json:"SearchType"`
-	ChanID     int       `json:"ChanId"`
-	StartTime  time.Time `json:"StartTime"`
+	ID         int    `json:"Id"`
+	Title      string `json:"Title"`
+	Type       string `json:"Type"`
+	SearchType string `json:"SearchType"`
+	// Description is the expression of a power search.
+	Description string    `json:"Description"`
+	ChanID      int       `json:"ChanId"`
+	StartTime   time.Time `json:"StartTime"`
 	RuleSettings
 
 	raw map[string]json.RawMessage
@@ -98,6 +110,12 @@ func (r *Rule) UnmarshalJSON(data []byte) error {
 
 type ruleReply struct {
 	RecRule Rule `json:"RecRule"`
+}
+
+type rulesReply struct {
+	RecRuleList struct {
+		RecRules []Rule `json:"RecRules"`
+	} `json:"RecRuleList"`
 }
 
 type recGroupsReply struct {
@@ -146,6 +164,11 @@ func (w *WriteClient) RecGroups(ctx context.Context) ([]string, error) {
 	return reply.RecGroupList, err
 }
 
+func (w *WriteClient) Rules(ctx context.Context) ([]Rule, error) {
+	reply, err := get[rulesReply](ctx, w.client, "Dvr/GetRecordScheduleList", nil)
+	return reply.RecRuleList.RecRules, err
+}
+
 func (w *WriteClient) getRule(ctx context.Context, q url.Values) (Rule, error) {
 	reply, err := get[ruleReply](ctx, w.client, "Dvr/GetRecordSchedule", q)
 	if err != nil {
@@ -166,6 +189,39 @@ var renamedFields = map[string]string{
 }
 
 func (w *WriteClient) AddRule(ctx context.Context, rule Rule, typ string) (int, error) {
+	return w.addRule(ctx, rule, map[string]any{"Type": typ})
+}
+
+func (w *WriteClient) AddPowerSearch(ctx context.Context, rule Rule, typ, title, expression string) (int, error) {
+	return w.addRule(ctx, rule, map[string]any{
+		"Type":        typ,
+		"SearchType":  SearchTypePower,
+		"Title":       title,
+		"Description": expression,
+		// More tables for the expression, which is not supported.
+		"Subtitle": "",
+	})
+}
+
+// invalidExpression is how MythTV's error for an expression begins.
+const invalidExpression = "Invalid SQL"
+
+// InvalidExpression returns MythTV's message if err is for an invalid
+// expression in AddPowerSearch.
+func InvalidExpression(err error) (string, bool) {
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != ErrBackend {
+		return "", false
+	}
+	i := strings.Index(e.Detail, invalidExpression)
+	if i < 0 {
+		return "", false
+	}
+	return e.Detail[i:], true
+}
+
+// addRule posts a new rule with some fields changed.
+func (w *WriteClient) addRule(ctx context.Context, rule Rule, changes map[string]any) (int, error) {
 	// The settings go over the raw fields that they were read from.
 	settings, err := json.Marshal(rule.RuleSettings)
 	if err != nil {
@@ -183,7 +239,7 @@ func (w *WriteClient) AddRule(ctx context.Context, rule Rule, typ string) (int, 
 		params[name] = value
 	}
 	delete(params, "Id")
-	params["Type"] = typ
+	maps.Copy(params, changes)
 
 	reply, err := w.post(ctx, "Dvr/AddRecordSchedule", params)
 	if err != nil {

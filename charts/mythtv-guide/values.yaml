@@ -19,6 +19,11 @@ nativeUIURL: ""
 # can reach the service can then do so
 writesEnabled: false
 
+# -- With `writesEnabled`, also allow recording rules with one's own SQL
+# expression. MythTV runs it in its database, so allow it only if you trust
+# everyone who can reach the service
+customExpressions: false
+
 # Where the UI shows the options for recording. Those in neither list are
 # hidden. The names are group, thisChannel, thisTime, thisWeekday, thisEpisode,
 # oneShowing, repeats, keepAtMost, startEarly, endLate, priority and autoExpire

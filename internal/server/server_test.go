@@ -120,7 +120,7 @@ func testBackend() *mythBackend {
 	movie := mythtv.Program{StartTime: at(16, 30), EndTime: at(18, 0), Title: "Movie (7)"}
 	return &mythBackend{
 		channels: []mythtv.Channel{
-			{ChanID: 1001, ChanNum: "1", ChannelName: "Aurora One", Visible: true,
+			{ChanID: 1001, ChanNum: "1", CallSign: "ONE", ChannelName: "Aurora One", Visible: true,
 				Programs: []mythtv.Program{news, movie}},
 			{ChanID: 1022, ChanNum: "3030", ChannelName: "info", Visible: true},
 		},

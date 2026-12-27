@@ -16,12 +16,14 @@ type config struct {
 	fixturesDir string
 	replayShift bool
 	// replayNow, if set, is the server's clock at startup in replay mode.
-	replayNow       time.Time
-	writesEnabled   bool
-	refreshInterval time.Duration
-	nativeURL       string
-	backendTimeout  time.Duration
-	listenAddr      string
+	replayNow     time.Time
+	writesEnabled bool
+	// customExpressions allows rules with the user's own SQL.
+	customExpressions bool
+	refreshInterval   time.Duration
+	nativeURL         string
+	backendTimeout    time.Duration
+	listenAddr        string
 	// options tells where the UI shows the recording options.
 	options guide.OptionLayout
 }
@@ -50,6 +52,9 @@ func configFromEnv() (config, error) {
 		}
 	}
 	if cfg.writesEnabled, err = boolEnv("WRITES_ENABLED", false); err != nil {
+		return cfg, err
+	}
+	if cfg.customExpressions, err = boolEnv("CUSTOM_EXPRESSIONS", false); err != nil {
 		return cfg, err
 	}
 	if cfg.refreshInterval, err = durationEnv("REFRESH_INTERVAL", 5*time.Minute); err != nil {

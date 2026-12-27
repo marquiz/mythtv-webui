@@ -90,6 +90,9 @@ type Details struct {
 	// removed: its title and its number of upcoming recordings.
 	RuleTitle    string `json:"ruleTitle,omitempty"`
 	RuleUpcoming int    `json:"ruleUpcoming,omitempty"`
+	// RuleExpression is the expression of such a rule if it is a power
+	// search.
+	RuleExpression string `json:"ruleExpression,omitempty"`
 }
 
 // Action is a write that the UI may offer.
@@ -105,12 +108,41 @@ const (
 	// ActionRemoveRule removes the programme's rule: cancels a single
 	// recording, stops a series or undoes a skip.
 	ActionRemoveRule Action = "removeRule"
+	// ActionCustomRule records what matches a text.
+	ActionCustomRule Action = "customRule"
+	// ActionExpression records what matches an expression written by the
+	// user.
+	ActionExpression Action = "expression"
 )
 
-// RuleRequest asks for a new rule for a programme.
+// MatchKind is how a custom rule matches programmes.
+type MatchKind string
+
+const (
+	MatchStartsWith MatchKind = "startsWith"
+	MatchContains   MatchKind = "contains"
+	// MatchExpression is a MythTV power search expression, which is SQL.
+	MatchExpression MatchKind = "expression"
+)
+
+// RuleMatch tells what a custom rule records.
+type RuleMatch struct {
+	Kind MatchKind `json:"kind"`
+	// Text is a part of the title, or the expression.
+	Text string `json:"text"`
+	// ChannelID limits a match by title to one channel.
+	ChannelID int `json:"channelId,omitempty"`
+	// Name is the name of a rule with an expression.
+	Name string `json:"name,omitempty"`
+}
+
+// RuleRequest asks for a new rule, for a programme or with Match.
 type RuleRequest struct {
-	ChannelID int       `json:"channelId"`
-	Start     time.Time `json:"start"`
+	// ChannelID and Start identify the programme.
+	ChannelID int       `json:"channelId,omitempty"`
+	Start     time.Time `json:"start,omitzero"`
+	// Match makes a custom rule, of the type "all" or "one".
+	Match *RuleMatch `json:"match,omitempty"`
 	// Type is "single" for this showing, "all" for the series, "one" for
 	// one showing of the series, or "dontRecord" to skip this showing of
 	// a series that has a rule.
@@ -197,6 +229,10 @@ type WriteReply struct {
 	// Programme is the programme with its new status, if the write was
 	// for one programme.
 	Programme *Programme `json:"programme,omitempty"`
+	// RuleID and Matches are the ID of a new custom rule and the number of
+	// upcoming programmes that it matches so far.
+	RuleID  int  `json:"ruleId,omitempty"`
+	Matches *int `json:"matches,omitempty"`
 	// Pending is set if MythTV accepted the write but has not
 	// rescheduled yet.
 	Pending bool `json:"pending"`

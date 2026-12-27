@@ -55,6 +55,9 @@ func (s *Server) addRule(ctx context.Context, r *http.Request) (guide.WriteReply
 	if err := decodeBody(r, &req); err != nil {
 		return guide.WriteReply{}, nil, err
 	}
+	if req.Match != nil {
+		return s.addCustomRule(ctx, req)
+	}
 	params := []any{"channelId", req.ChannelID, "start", req.Start, "type", req.Type, "options", req.Options}
 	if err := checkProgramme(req.ChannelID, req.Start); err != nil {
 		return guide.WriteReply{}, params, err
@@ -67,6 +70,15 @@ func (s *Server) addRule(ctx context.Context, r *http.Request) (guide.WriteReply
 		return guide.WriteReply{}, params, badRequest("type", "must be single, all, one or dontRecord")
 	}
 	reply, err := s.cfg.Scheduler.Record(ctx, req.ChannelID, req.Start.UTC(), req.Type, req.Options)
+	return reply, params, err
+}
+
+func (s *Server) addCustomRule(ctx context.Context, req guide.RuleRequest) (guide.WriteReply, []any, error) {
+	params := []any{"match", req.Match, "type", req.Type, "options", req.Options}
+	if req.Match.Kind == guide.MatchExpression && !s.cfg.Scheduler.AllowsExpressions() {
+		return guide.WriteReply{}, params, &apiError{status: http.StatusForbidden, msg: "own expressions are disabled"}
+	}
+	reply, err := s.cfg.Scheduler.RecordMatching(ctx, *req.Match, req.Type, req.Options)
 	return reply, params, err
 }
 
