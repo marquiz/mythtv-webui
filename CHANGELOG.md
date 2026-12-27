@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0
+
+- Custom rules: record everything whose title starts with or contains a text,
+  on any channel or on one. The form shows the matches before saving, and a
+  new rule can be undone. It opens from the programme details and the search,
+  unless `customRule` is left out of the recording options.
+- `CUSTOM_EXPRESSIONS` (`customExpressions` in the chart) also allows rules
+  with one's own MythTV power search expression. It is off by default, as
+  MythTV runs the expression as SQL.
+- Power searches of the types Record All and Record One can be removed, also
+  those made in MythTV. The confirmation shows the expression.
+- The server can log in to MythTV, for when MythTV requires it:
+  `BACKEND_USERNAME` and `BACKEND_PASSWORD` (`backendAuth.existingSecret` in
+  the chart). See "MythTV's login" in the README.
+
 ## v0.2.0
 
 - Search for upcoming programmes by title.
