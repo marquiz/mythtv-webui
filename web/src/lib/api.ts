@@ -1,7 +1,7 @@
 // Client for the app's own API, on the page's origin.
 
 import type { Details, ErrorReply, GuideReply, Mode, OptionsReply, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
-import { goToLogin } from './login'
+import { goToLogin, leavingForLogin } from './login'
 import { toISO } from './time'
 
 /** A failed API call. Status 0 means the server could not be reached. */
@@ -16,6 +16,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Goes to the login. Fails only if the page stays. */
+async function login(): Promise<never> {
+  try {
+    return await goToLogin()
+  } catch (e) {
+    throw new ApiError(401, 'Login required', String(e))
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -23,9 +32,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     resp = await fetch(path, { method, headers, body: JSON.stringify(body) })
   } catch (e) {
+    // The browser cancels the requests of a page that is being replaced.
+    if (leavingForLogin()) return login()
     throw new ApiError(0, 'The server is unreachable', String(e))
   }
-  if (resp.status === 401) return goToLogin()
+  if (resp.status === 401) return login()
   if (!resp.ok) {
     let body: ErrorReply = { error: resp.statusText }
     try {
