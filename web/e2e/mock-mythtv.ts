@@ -65,7 +65,7 @@ function powerSearch(expression: string): (p: Program, callSign: string) => bool
   for (const part of parts) {
     if (part === '%') pattern += '.*'
     else if (part === '_') pattern += '.'
-    else pattern += part.at(-1)!.replace(/[.*+?^${}()|[\]\\]/, '\\$&')
+    else pattern += part.at(-1)!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   }
   const title = new RegExp(`^${pattern}$`, 'iu')
   return (p, callSign) => title.test(p.Title) && (m[3] === undefined || callSign === unquote(m[3]))
