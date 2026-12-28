@@ -1,0 +1,34 @@
+{{- with .Values.networkPolicy }}
+{{- if .enabled }}
+{{- if not .egress }}
+{{- fail "networkPolicy.egress is required with networkPolicy.enabled" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Release.Name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "mythtv-guide.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mythtv-guide.selectorLabels" $ | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: http
+      {{- with .from }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    # DNS, to any address, as its place varies between clusters.
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- toYaml .egress | nindent 4 }}
+{{- end }}
+{{- end }}

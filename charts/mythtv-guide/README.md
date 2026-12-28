@@ -16,6 +16,31 @@ The chart creates a Deployment and a ClusterIP Service on port 80, and leaves
 exposing the Service to you. The pod runs as non-root with no capabilities, a
 read-only root filesystem and no service account token.
 
+## Network policy
+
+`networkPolicy` limits what the pod can connect to, and who can connect to it:
+
+```yaml
+networkPolicy:
+  enabled: true
+  from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    # MythTV
+    - to: [{ipBlock: {cidr: 192.0.2.10/32}}]
+      ports: [{port: 6544}]
+    # The login's provider
+    - to: [{ipBlock: {cidr: 192.0.2.20/32}}]
+      ports: [{port: 443}]
+```
+
+A network policy cannot have hostnames, so give the addresses that `backendURL`
+and `oidc.issuerURL` lead to. For something in the same cluster, use a
+`podSelector` or `namespaceSelector` and the port of the pod, not the address
+and port of its Service.
+
 ## Values
 
 | Key | Type | Default | Description |
@@ -30,6 +55,9 @@ read-only root filesystem and no service account token.
 | image.tag | string | the chart's `appVersion` | Image tag |
 | logLevel | string | `"info"` | Log level: `debug`, `info`, `warn` or `error`. `debug` adds the calls to MythTV and the health checks |
 | nativeUIURL | string | `""` | Public URL of MythTV's own web app |
+| networkPolicy.egress | list | `[]` | NetworkPolicy egress rules for MythTV and, with `oidc`, the provider. Required if enabled. DNS is always allowed. See the example in the README |
+| networkPolicy.enabled | bool | `false` | Limit the pod's connections with a NetworkPolicy. The cluster's network plugin must support it |
+| networkPolicy.from | list | `[]` | Who can connect to the guide, as NetworkPolicy peers, e.g. the ingress controller's namespace. Empty is everyone |
 | oidc.clientID | string | `""` | Client ID |
 | oidc.existingSecret | string | `""` | Name of a Secret with the client secret in the key `client_secret` |
 | oidc.issuerURL | string | `""` | Issuer URL, exactly as in the provider's discovery document |

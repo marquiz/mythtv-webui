@@ -69,6 +69,17 @@ logLevel: info
 # -- Time zone for local days, e.g. `Europe/Helsinki`
 timezone: UTC
 
+networkPolicy:
+  # -- Limit the pod's connections with a NetworkPolicy. The cluster's network
+  # plugin must support it
+  enabled: false
+  # -- Who can connect to the guide, as NetworkPolicy peers, e.g. the ingress
+  # controller's namespace. Empty is everyone
+  from: []
+  # -- NetworkPolicy egress rules for MythTV and, with `oidc`, the provider.
+  # Required if enabled. DNS is always allowed. See the example in the README
+  egress: []
+
 # -- Container resources
 resources:
   requests:

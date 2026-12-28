@@ -16,4 +16,29 @@ The chart creates a Deployment and a ClusterIP Service on port 80, and leaves
 exposing the Service to you. The pod runs as non-root with no capabilities, a
 read-only root filesystem and no service account token.
 
+## Network policy
+
+`networkPolicy` limits what the pod can connect to, and who can connect to it:
+
+```yaml
+networkPolicy:
+  enabled: true
+  from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    # MythTV
+    - to: [{ipBlock: {cidr: 192.0.2.10/32}}]
+      ports: [{port: 6544}]
+    # The login's provider
+    - to: [{ipBlock: {cidr: 192.0.2.20/32}}]
+      ports: [{port: 443}]
+```
+
+A network policy cannot have hostnames, so give the addresses that `backendURL`
+and `oidc.issuerURL` lead to. For something in the same cluster, use a
+`podSelector` or `namespaceSelector` and the port of the pod, not the address
+and port of its Service.
+
 {{ template "chart.valuesSection" . }}

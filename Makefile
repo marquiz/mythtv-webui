@@ -84,6 +84,8 @@ chart-check: chart-docs
 	$(HELM) template test $(CHART) --set backendURL=http://mythtv:6544 \
 		--set oidc.issuerURL=https://idp.example/,oidc.clientID=guide,oidc.existingSecret=oidc \
 		--set oidc.redirectURL=https://guide.example/auth/callback > /dev/null
+	$(HELM) template test $(CHART) --set backendURL=http://mythtv:6544 \
+		--set networkPolicy.enabled=true,networkPolicy.egress[0].ports[0].port=6544 > /dev/null
 
 ## dev: run the server against BACKEND_URL (read-only) and the Vite dev server
 dev: web-deps

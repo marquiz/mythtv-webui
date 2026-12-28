@@ -74,8 +74,9 @@ If the guide can be reached from the internet:
 - Limit who can sign in at the provider, and use a second factor there. A user
   can change all recordings.
 - Leave `CUSTOM_EXPRESSIONS` off.
-- Limit what the guide can connect to, for example with a network policy. It
-  needs only DNS, MythTV and the provider.
+- Limit what the guide can connect to, for example with a network policy
+  (`networkPolicy` in the [chart](charts/mythtv-guide/README.md#network-policy)).
+  It needs only DNS, MythTV and the provider.
 - From outside, check that `/api/mode` answers 401.
 - The guide limits how often a login can be started, for all users together: 20
   at once, then one per second. A flood can thus block new logins, but not those

@@ -11,6 +11,8 @@
 - Limit how often a login can be started.
 - A password in `BACKEND_URL` is no longer logged, and the backend's address is
   no longer sent to the browser when MythTV is unreachable.
+- `networkPolicy` in the chart limits the pod's connections. It is off by
+  default.
 - With a login, the log tells which user made or removed a recording rule.
 - The session cookie has a new name over HTTPS, `__Host-mythtv_guide_session`.
   Everyone has to log in again after the upgrade.
