@@ -1,18 +1,11 @@
-// Channels hidden on this device, kept in localStorage. Never sent anywhere.
+// Channels hidden on this device.
+
+import { isIdList, load, save } from './saved'
 
 const KEY = 'hiddenChannels'
 
-function load(): number[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'number') : []
-  } catch {
-    return []
-  }
-}
-
 class HiddenChannels {
-  ids = $state<number[]>(load())
+  ids = $state<number[]>(load(KEY, isIdList, []))
 
   has(id: number): boolean {
     return this.ids.includes(id)
@@ -21,7 +14,7 @@ class HiddenChannels {
   set(id: number, hidden: boolean) {
     const others = this.ids.filter((x) => x !== id)
     this.ids = hidden ? [...others, id] : others
-    localStorage.setItem(KEY, JSON.stringify(this.ids))
+    save(KEY, this.ids)
   }
 }
 
