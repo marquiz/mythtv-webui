@@ -150,6 +150,13 @@ func TestAllowedHosts(t *testing.T) {
 	}
 }
 
+func TestBackendForLog(t *testing.T) {
+	cfg := config{mode: "live", backendURL: "http://guide:secret@mythtv.example:6544"}
+	if got := backendForLog(cfg); got != "http://guide:xxxxx@mythtv.example:6544" {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestLogLevelConfig(t *testing.T) {
 	for value, want := range map[string]slog.Level{"": slog.LevelInfo, "debug": slog.LevelDebug, "warn": slog.LevelWarn} {
 		t.Setenv("LOG_LEVEL", value)

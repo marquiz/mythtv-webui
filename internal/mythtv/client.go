@@ -80,11 +80,12 @@ type Client struct {
 // "http://mythtv.example:6544". Each call is aborted after timeout.
 func NewClient(baseURL string, timeout time.Duration) (*Client, error) {
 	u, err := url.Parse(baseURL)
+	// The errors leave out the URL, as it can have a password.
 	if err != nil {
-		return nil, fmt.Errorf("invalid backend URL: %w", err)
+		return nil, errors.New("invalid backend URL: it cannot be parsed")
 	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, fmt.Errorf("invalid backend URL %q: scheme must be http or https", baseURL)
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, errors.New("invalid backend URL: it must be like http://mythtv.example:6544")
 	}
 	return &Client{baseURL: u, timeout: timeout, http: &http.Client{}}, nil
 }

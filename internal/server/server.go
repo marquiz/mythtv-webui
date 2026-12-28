@@ -213,6 +213,9 @@ type apiError struct {
 	status int
 	msg    string
 	detail string
+	// hidden is a detail that is logged but not sent, as it can have internal
+	// addresses.
+	hidden string
 }
 
 func (e *apiError) Error() string {
@@ -254,12 +257,12 @@ func toAPIError(err error) *apiError {
 		case mythtv.ErrTimeout:
 			return &apiError{status: http.StatusGatewayTimeout, msg: "MythTV did not respond in time", detail: err.Error()}
 		case mythtv.ErrUnreachable:
-			return &apiError{status: http.StatusBadGateway, msg: "MythTV is unreachable", detail: err.Error()}
+			return &apiError{status: http.StatusBadGateway, msg: "MythTV is unreachable", hidden: err.Error()}
 		default:
 			return &apiError{status: http.StatusBadGateway, msg: "MythTV returned an error", detail: err.Error()}
 		}
 	}
-	return &apiError{status: http.StatusInternalServerError, msg: "internal error", detail: err.Error()}
+	return &apiError{status: http.StatusInternalServerError, msg: "internal error", hidden: err.Error()}
 }
 
 // handle turns a function returning (T, error) into a handler that writes
@@ -277,7 +280,7 @@ func handle[T any](f func(*http.Request) (T, error)) http.HandlerFunc {
 
 func writeError(w http.ResponseWriter, e *apiError) {
 	if e.status >= 500 {
-		slog.Warn("request failed", "status", e.status, "error", e.msg, "detail", e.detail)
+		slog.Warn("request failed", "status", e.status, "error", e.msg, "detail", e.detail+e.hidden)
 	}
 	writeJSON(w, e.status, guide.ErrorReply{Error: e.msg, Detail: e.detail})
 }

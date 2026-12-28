@@ -362,7 +362,11 @@ func TestBackendUnreachable(t *testing.T) {
 	l.Close()
 	app := testServer(t, "http://"+addr, time.Second, false)
 
-	wantError(t, do(t, "GET", app.URL+"/api/programmes/1001/2026-12-25T16:00:00Z"), 502, "unreachable")
+	r := do(t, "GET", app.URL+"/api/programmes/1001/2026-12-25T16:00:00Z")
+	wantError(t, r, 502, "unreachable")
+	if strings.Contains(string(r.body), addr) {
+		t.Errorf("the backend's address is in the reply %s", r.body)
+	}
 }
 
 func TestBackendTooSlow(t *testing.T) {

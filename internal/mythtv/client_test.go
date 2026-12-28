@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -223,9 +224,13 @@ func TestSlowBackend(t *testing.T) {
 }
 
 func TestNewClientInvalidURL(t *testing.T) {
-	for _, u := range []string{"", "mythtv:6544", "ftp://x"} {
-		if _, err := NewClient(u, time.Second); err == nil {
+	for _, u := range []string{"", "mythtv:6544", "ftp://x", "http:mythtv", "ftp://guide:secret@x", "guide:secret@x",
+		"http:guide:secret@x", "http://guide:secret/@x", "http://guide:secret%@x"} {
+		_, err := NewClient(u, time.Second)
+		if err == nil {
 			t.Errorf("NewClient(%q) succeeded", u)
+		} else if strings.Contains(err.Error(), "secret") {
+			t.Errorf("NewClient(%q): the password is in the error %v", u, err)
 		}
 	}
 }

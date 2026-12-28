@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -164,6 +165,18 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 	}
 }
 
+// backendForLog returns the backend's URL without its password.
+func backendForLog(cfg config) string {
+	if cfg.mode != "live" {
+		return ""
+	}
+	u, err := url.Parse(cfg.backendURL)
+	if err != nil {
+		return ""
+	}
+	return u.Redacted()
+}
+
 func serve(ctx context.Context, cfg config) error {
 	srv, snap, err := newApp(cfg)
 	if err != nil {
@@ -174,7 +187,7 @@ func serve(ctx context.Context, cfg config) error {
 	httpSrv := newHTTPServer(cfg.listenAddr, srv.Handler())
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.ListenAndServe() }()
-	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", cfg.backendURL,
+	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", backendForLog(cfg),
 		"backend_login", cfg.backendUsername != "" && cfg.mode == "live",
 		"writes", cfg.writesEnabled && cfg.mode == "live",
 		"login_required", cfg.login != nil,
