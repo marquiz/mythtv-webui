@@ -58,6 +58,8 @@ spec:
                   key: client_secret
             {{- end }}
             {{- end }}
+            - name: REQUIRE_LOGIN
+              value: {{ .Values.requireLogin | quote }}
             {{- with .Values.nativeUIURL }}
             - name: NATIVE_UI_URL
               value: {{ . | quote }}

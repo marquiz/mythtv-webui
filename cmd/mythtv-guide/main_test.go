@@ -234,6 +234,24 @@ func TestLoginConfig(t *testing.T) {
 	}
 }
 
+func TestRequireLogin(t *testing.T) {
+	t.Setenv("REQUIRE_LOGIN", "true")
+	if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), "REQUIRE_LOGIN") {
+		t.Errorf("without a login: got error %v", err)
+	}
+	t.Setenv("OIDC_ISSUER_URL", "https://idp.example/")
+	t.Setenv("OIDC_CLIENT_ID", "guide")
+	t.Setenv("OIDC_CLIENT_SECRET", "secret")
+	t.Setenv("OIDC_REDIRECT_URL", "https://guide.example/auth/callback")
+	if cfg, err := configFromEnv(); err != nil || cfg.login == nil {
+		t.Errorf("with a login: got %+v, %v", cfg.login, err)
+	}
+	t.Setenv("REQUIRE_LOGIN", "yes please")
+	if _, err := configFromEnv(); err == nil {
+		t.Error("not a boolean: no error")
+	}
+}
+
 // With a login configured, no part of the API works without a session, and
 // nothing is sent to MythTV or the provider.
 func TestLoginRequired(t *testing.T) {

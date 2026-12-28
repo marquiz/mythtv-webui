@@ -35,6 +35,7 @@ read-only root filesystem and no service account token.
 | oidc.redirectURL | string | `""` | Public URL of the guide with the path `/auth/callback`, e.g. `https://guide.example/auth/callback` |
 | recordingOptions.main | list | `["group"]` | Options that are always visible |
 | recordingOptions.more | list | the others, except `startEarly`, `endLate` and `priority` | Options under "More options" |
+| requireLogin | bool | `false` | Refuse to start if `oidc` is not set. Use it when the guide is reachable from the internet |
 | resources | object | `{"limits":{"memory":"256Mi"},"requests":{"cpu":"10m","memory":"32Mi"}}` | Container resources |
 | timezone | string | `"UTC"` | Time zone for local days, e.g. `Europe/Helsinki` |
 | writesEnabled | bool | `false` | Allow scheduling and removing recordings, for everyone who can use the guide. Without `oidc` that is anyone who can reach the service |

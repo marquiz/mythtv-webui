@@ -30,6 +30,10 @@ oidc:
   # -- Name of a Secret with the client secret in the key `client_secret`
   existingSecret: ""
 
+# -- Refuse to start if `oidc` is not set. Use it when the guide is reachable
+# from the internet
+requireLogin: false
+
 # -- Public URL of MythTV's own web app
 nativeUIURL: ""
 

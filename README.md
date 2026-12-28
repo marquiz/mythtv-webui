@@ -30,6 +30,7 @@ The server reads its configuration from the environment:
 | `BACKEND_URL` | `http://localhost:6544` | MythTV backend |
 | `BACKEND_USERNAME`, `BACKEND_PASSWORD` | | MythTV account that the server logs in with. See [MythTV's login](#mythtvs-login) |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` | | Require a login. Set all of them or none. See [Login](#login) |
+| `REQUIRE_LOGIN` | `false` | Refuse to start if no login is configured |
 | `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
 | `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |
@@ -61,6 +62,8 @@ Everyone whom the provider lets in has the same rights.
    `https://authentik.example/application/o/<slug>/`, with the slash at the end.
 3. Serve the guide only over HTTPS, and redirect HTTP to it. The browser does
    not keep the login over plain HTTP if the redirect URI has HTTPS.
+4. Set `REQUIRE_LOGIN=true`, so that the guide does not start without a login
+   if the settings above are lost by mistake.
 
 A login lasts 30 days. Logins are kept in memory, so a restart ends them all,
 also those of users who have since been removed from the provider.

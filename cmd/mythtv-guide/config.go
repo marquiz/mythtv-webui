@@ -59,6 +59,13 @@ func configFromEnv() (config, error) {
 	if cfg.login, err = loginFromEnv(); err != nil {
 		return cfg, err
 	}
+	requireLogin, err := boolEnv("REQUIRE_LOGIN", false)
+	if err != nil {
+		return cfg, err
+	}
+	if requireLogin && cfg.login == nil {
+		return cfg, fmt.Errorf("REQUIRE_LOGIN is set, but the OIDC settings are missing")
+	}
 	if err = cfg.logLevel.UnmarshalText([]byte(env("LOG_LEVEL", "info"))); err != nil {
 		return cfg, fmt.Errorf("LOG_LEVEL must be debug, info, warn or error, not %q", os.Getenv("LOG_LEVEL"))
 	}
