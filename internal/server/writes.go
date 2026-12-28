@@ -15,6 +15,8 @@ import (
 // maxBody limits the size of a write request.
 const maxBody = 4096
 
+var errCrossOrigin = &apiError{status: http.StatusForbidden, code: guide.ErrorCrossOrigin, msg: "cross-origin request"}
+
 // writeFunc makes a write. It returns the parameters for the log, also when
 // it fails.
 type writeFunc func(ctx context.Context, r *http.Request) (guide.WriteReply, []any, error)
@@ -30,19 +32,19 @@ func (s *Server) write(action string, f writeFunc) http.HandlerFunc {
 		}
 		return log
 	}
-	refuse := func(w http.ResponseWriter, r *http.Request, reason string) {
-		logger(r).Info("write refused", "reason", reason,
+	refuse := func(w http.ResponseWriter, r *http.Request, reason *apiError) {
+		logger(r).Info("write refused", "reason", reason.msg,
 			"method", r.Method, "path", r.URL.Path)
-		writeError(w, &apiError{status: http.StatusForbidden, msg: reason})
+		writeError(w, reason)
 	}
 	sameOrigin := http.NewCrossOriginProtection()
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.cfg.Scheduler == nil {
-			refuse(w, r, errWritesDisabled.msg)
+			refuse(w, r, errWritesDisabled)
 			return
 		}
 		if err := sameOrigin.Check(r); err != nil {
-			refuse(w, r, "cross-origin request")
+			refuse(w, r, errCrossOrigin)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
@@ -85,7 +87,7 @@ func (s *Server) addRule(ctx context.Context, r *http.Request) (guide.WriteReply
 func (s *Server) addCustomRule(ctx context.Context, req guide.RuleRequest) (guide.WriteReply, []any, error) {
 	params := []any{"match", req.Match, "type", req.Type, "options", req.Options}
 	if req.Match.Kind == guide.MatchExpression && !s.cfg.Scheduler.AllowsExpressions() {
-		return guide.WriteReply{}, params, &apiError{status: http.StatusForbidden, msg: "own expressions are disabled"}
+		return guide.WriteReply{}, params, &apiError{status: http.StatusForbidden, code: guide.ErrorExpressionsDisabled, msg: "own expressions are disabled"}
 	}
 	reply, err := s.cfg.Scheduler.RecordMatching(ctx, *req.Match, req.Type, req.Options)
 	return reply, params, err
@@ -103,7 +105,7 @@ func (s *Server) removeRule(ctx context.Context, r *http.Request) (guide.WriteRe
 
 func decodeBody(r *http.Request, v any) error {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
-		return &apiError{status: http.StatusBadRequest, msg: "invalid request body", detail: err.Error()}
+		return &apiError{status: http.StatusBadRequest, code: guide.ErrorInvalidRequest, msg: "invalid request body", detail: err.Error()}
 	}
 	return nil
 }

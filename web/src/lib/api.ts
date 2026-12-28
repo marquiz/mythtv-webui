@@ -1,19 +1,41 @@
 // Client for the app's own API, on the page's origin.
 
-import type { Details, ErrorReply, GuideReply, Mode, OptionsReply, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
+import type { Details, ErrorCode, ErrorReply, GuideReply, Mode, OptionsReply, RuleRequest, UpcomingReply, WriteReply } from './api.gen'
+import type { ClientErrorCode } from './i18n/en'
+import { i18n } from './i18n/index.svelte'
 import { goToLogin, leavingForLogin } from './login'
 import { toISO } from './time'
 
-/** A failed API call. Status 0 means the server could not be reached. */
+/** A failed API call. Status 0 means that the server did not answer. */
 export class ApiError extends Error {
   status: number
+  /** Not set if the error did not come from the guide's server. */
+  code?: ErrorCode | ClientErrorCode
+  /** Technical, and not translated. */
   detail: string
 
-  constructor(status: number, message: string, detail = '') {
+  constructor(status: number, code: ErrorCode | ClientErrorCode | undefined, message: string, detail = '') {
     super(message)
     this.status = status
+    this.code = code
     this.detail = detail
   }
+
+  /** The kind of error in the user's language, if it is known. */
+  get text(): string {
+    const known = this.code ? i18n.t.errors[this.code] : undefined
+    return known ?? this.message
+  }
+
+  /** The text with the detail. */
+  get fullText(): string {
+    return this.detail ? `${this.text}: ${this.detail}` : this.text
+  }
+}
+
+/** Returns anything thrown as an ApiError. */
+export function toApiError(e: unknown): ApiError {
+  return e instanceof ApiError ? e : new ApiError(0, undefined, String(e))
 }
 
 /** Goes to the login. Fails only if the page stays. */
@@ -21,7 +43,7 @@ async function login(): Promise<never> {
   try {
     return await goToLogin()
   } catch (e) {
-    throw new ApiError(401, 'Login required', String(e))
+    throw new ApiError(401, 'loginRequired', 'Login required', String(e))
   }
 }
 
@@ -34,17 +56,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch (e) {
     // The browser cancels the requests of a page that is being replaced.
     if (leavingForLogin()) return login()
-    throw new ApiError(0, 'The server is unreachable', String(e))
+    throw new ApiError(0, 'offline', 'The server is unreachable', String(e))
   }
   if (resp.status === 401) return login()
   if (!resp.ok) {
-    let body: ErrorReply = { error: resp.statusText }
+    let body: Partial<ErrorReply> = { error: resp.statusText }
     try {
       body = await resp.json()
     } catch {
       // Not JSON: keep the status text.
     }
-    throw new ApiError(resp.status, body.error, body.detail ?? '')
+    throw new ApiError(resp.status, body.code, body.error ?? resp.statusText, body.detail)
   }
   return resp.json()
 }

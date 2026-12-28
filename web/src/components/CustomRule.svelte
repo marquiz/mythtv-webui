@@ -6,6 +6,7 @@
   import type { ApiError } from '../lib/api'
   import type { Channel, MatchKind, Mode, OptionsReply, RuleMatch } from '../lib/api.gen'
   import type { GuideData } from '../lib/guide-data'
+  import { i18n } from '../lib/i18n/index.svelte'
   import type { OptionValues } from '../lib/options'
   import { matchTitles, MIN_RULE_TEXT } from '../lib/search'
   import type { Change } from '../lib/store.svelte'
@@ -84,13 +85,11 @@
   const days = $derived(groupByDay(matches.slice(0, LIMIT)))
 
   const summary = $derived.by((): string => {
-    if (own) return 'There is no preview for an expression. The number of matches is shown after saving.'
-    if (!complete) return `Type at least ${MIN_RULE_TEXT} letters of the title.`
-    let found = `Matches about ${matches.length} upcoming programmes`
-    if (matches.length === 0) found = 'Matches no upcoming programme yet'
-    if (matches.length === 1) found = 'Matches about 1 upcoming programme'
-    if (matches.length > LIMIT) found += `, showing the first ${LIMIT}`
-    return loading ? `${found}. Some days are still loading.` : `${found}.`
+    const t = i18n.t.rule
+    if (own) return t.noPreview
+    if (!complete) return t.tooShort(MIN_RULE_TEXT)
+    const found = matches.length > LIMIT ? t.tooMany(matches.length, LIMIT) : t.matches(matches.length)
+    return loading ? `${found} ${i18n.t.common.daysLoading}` : found
   })
 
   async function save(e: SubmitEvent) {
@@ -107,36 +106,36 @@
 
 <div class="rule" data-testid="custom-rule">
   <div class="head">
-    <button onclick={onBack} aria-label="Back to the guide">
+    <button onclick={onBack} aria-label={i18n.t.common.back}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" />
       </svg>
     </button>
-    <h2>Custom rule</h2>
+    <h2>{i18n.t.rule.title}</h2>
   </div>
   <div class="body">
     <form onsubmit={save}>
       <label>
-        <span>Record what</span>
+        <span>{i18n.t.rule.kind}</span>
         <select value={usedKind} onchange={(e) => onEdit({ match: e.currentTarget.value as MatchKind })}>
-          <option value="startsWith">Title starts with</option>
-          <option value="contains">Title contains</option>
-          {#if allowExpression}<option value="expression">An expression</option>{/if}
+          <option value="startsWith">{i18n.t.rule.startsWith}</option>
+          <option value="contains">{i18n.t.rule.contains}</option>
+          {#if allowExpression}<option value="expression">{i18n.t.rule.ownExpression}</option>{/if}
         </select>
       </label>
       {#if own}
         <label>
-          <span>Name</span>
+          <span>{i18n.t.rule.name}</span>
           <input type="text" autocomplete="off" maxlength="100" bind:value={name} />
         </label>
         <label class="wide">
-          <span>Expression</span>
+          <span>{i18n.t.rule.expression}</span>
           <textarea rows="4" maxlength="1000" autocapitalize="off" spellcheck="false" bind:value={expression}></textarea>
         </label>
-        <p class="note">An SQL condition for MythTV, such as <code>program.title LIKE 'News%'</code></p>
+        <p class="note">{i18n.t.rule.expressionNote} <code>program.title LIKE 'News%'</code></p>
       {:else}
         <label>
-          <span>Text</span>
+          <span>{i18n.t.rule.text}</span>
           <input
             type="text"
             autocomplete="off"
@@ -146,7 +145,7 @@
           />
         </label>
         <label>
-          <span>Channel</span>
+          <span>{i18n.t.rule.channel}</span>
           <select
             value={channelId}
             onchange={(e) => {
@@ -154,7 +153,7 @@
               onEdit({ on: id ? [id] : [] })
             }}
           >
-            <option value={0}>Any channel</option>
+            <option value={0}>{i18n.t.rule.anyChannel}</option>
             {#each channels as ch (ch.id)}
               <option value={ch.id}>{ch.number} {ch.name}</option>
             {/each}
@@ -165,11 +164,11 @@
       <RecordingOptions layout={mode.options} bind:choice={options} load={loadOptions}>
         {#snippet buttons(values)}
           {#if error}
-            <p class="error" role="alert">Not saved: {error.detail || error.message}</p>
+            <p class="error" role="alert">{i18n.t.change.notSaved(error.fullText)}</p>
           {/if}
           <button class="primary" type="submit" disabled={!complete || changing !== null}>
             {#if changing?.kind === 'customRule'}<span class="spinner" aria-hidden="true"></span>{/if}
-            {values.oneShowing ? 'Record one match' : 'Record all matches'}
+            {values.oneShowing ? i18n.t.rule.recordOne : i18n.t.rule.recordAll}
           </button>
         {/snippet}
       </RecordingOptions>

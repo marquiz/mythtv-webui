@@ -6,6 +6,9 @@ embeds a Svelte SPA (`web/`) and talks to the MythTV Services API itself; the
 browser never contacts MythTV. It is read-only unless `WRITES_ENABLED` is set,
 and can require a [login](#login).
 
+The UI is in English and Finnish. It follows the browser's language, unless
+another is chosen in the settings. The settings are kept in the browser.
+
 ## Development
 
 Needs Go 1.26+ and Node 26+. Helm, for the chart, is built from `tools/go.mod`.

@@ -15,7 +15,7 @@ test.describe('phone', () => {
     await expect(d).toHaveAttribute('data-placement', 'sheet')
     await expect(d.getByRole('heading')).toContainText('The Snow Queen')
     await expect(d.getByRole('heading')).toContainText('(7)')
-    await expect(d).toContainText('Aurora Two · pe 25.12. 18.00–19.20')
+    await expect(d).toContainText('Aurora Two · Fri 25.12. 18.00–19.20')
     await expect(d).toContainText('1 h 20 min')
     await expect(d).toContainText('Recording now')
     await expect(d).toContainText('(Single Record)')

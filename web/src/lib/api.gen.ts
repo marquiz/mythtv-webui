@@ -348,9 +348,52 @@ export interface UpcomingReply extends Freshness {
   conflicts: Programme[];
 }
 /**
+ * ErrorCode tells the kind of an error, for showing it in the user's language.
+ */
+export type ErrorCode = string;
+/**
+ * Problems with MythTV.
+ */
+export const ErrorUnreachable: ErrorCode = "unreachable";
+export const ErrorTimeout: ErrorCode = "timeout";
+export const ErrorBackend: ErrorCode = "backend";
+export const ErrorBackendLogin: ErrorCode = "backendLogin";
+/**
+ * Requests that are refused.
+ */
+export const ErrorLoginRequired: ErrorCode = "loginRequired";
+export const ErrorUnknownHost: ErrorCode = "unknownHost";
+export const ErrorCrossOrigin: ErrorCode = "crossOrigin";
+export const ErrorWritesDisabled: ErrorCode = "writesDisabled";
+export const ErrorExpressionsDisabled: ErrorCode = "expressionsDisabled";
+/**
+ * Requests that are wrong.
+ */
+export const ErrorInvalidRequest: ErrorCode = "invalidRequest";
+export const ErrorInvalidOption: ErrorCode = "invalidOption";
+export const ErrorInvalidRule: ErrorCode = "invalidRule";
+export const ErrorNotFound: ErrorCode = "notFound";
+/**
+ * Writes that do not fit the current state.
+ */
+export const ErrorProgrammeEnded: ErrorCode = "programmeEnded";
+export const ErrorHasRule: ErrorCode = "hasRule";
+export const ErrorNotRecurring: ErrorCode = "notRecurring";
+export const ErrorNotRemovable: ErrorCode = "notRemovable";
+/**
+ * ErrorRuleExists has the title of the rule as its detail.
+ */
+export const ErrorRuleExists: ErrorCode = "ruleExists";
+export const ErrorNotLoaded: ErrorCode = "notLoaded";
+export const ErrorInternal: ErrorCode = "internal";
+/**
  * ErrorReply is the body of every error response.
  */
 export interface ErrorReply {
+  code: ErrorCode;
+  /**
+   * Error and Detail are in English. Detail can also be MythTV's message.
+   */
   error: string;
   detail?: string;
 }

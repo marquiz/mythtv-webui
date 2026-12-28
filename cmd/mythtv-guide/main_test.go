@@ -323,7 +323,7 @@ func TestLoginRequired(t *testing.T) {
 		if w.Code != tc.want {
 			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, w.Code, tc.want)
 		}
-		if tc.want == 401 && !strings.Contains(w.Body.String(), `"error":"login required"`) {
+		if tc.want == 401 && !strings.Contains(w.Body.String(), `"code":"loginRequired"`) {
 			t.Errorf("%s %s: got %s", tc.method, tc.path, w.Body)
 		}
 	}

@@ -2,6 +2,7 @@
 <script lang="ts">
   import StatusIcon from './StatusIcon.svelte'
   import type { Channel, Programme } from '../lib/api.gen'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { formatDay, formatTime } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -22,7 +23,7 @@
   } = $props()
 
   function channelName(id: number): string {
-    return channels.find((c) => c.id === id)?.name ?? `Channel ${id}`
+    return channels.find((c) => c.id === id)?.name ?? i18n.t.common.channel(id)
   }
 
   function isAiring(p: Programme): boolean {

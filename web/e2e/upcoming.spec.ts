@@ -11,7 +11,7 @@ for (const viewport of [phone, desktop]) {
     await loaded(page)
     await page.getByRole('button', { name: /^Upcoming/ }).click()
     const view = page.getByTestId('upcoming')
-    await expect(view.getByRole('heading')).toHaveText(['Conflicts', 'Recording now', 'la 26.12.'])
+    await expect(view.getByRole('heading')).toHaveText(['Conflicts', 'Recording now', 'Sat 26.12.'])
     // The conflict is on top and not repeated; the skipped showing is not listed.
     await expect(view.locator('.title')).toHaveText([
       'Home for the Holidays',
@@ -21,7 +21,7 @@ for (const viewport of [phone, desktop]) {
       'Late News',
     ])
     const first = view.locator('.item').first()
-    await expect(first).toContainText('la 26.12. 19.00–20.45 · Harbour TV')
+    await expect(first).toContainText('Sat 26.12. 19.00–20.45 · Harbour TV')
     await expect(first.locator('[data-status="conflict"]')).toBeVisible()
     await expect(view.locator('.item').nth(1).locator('[data-status="recording"]')).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -94,7 +94,7 @@ test('picking a day in Upcoming goes to the guide', async ({ page }) => {
   await page.setViewportSize(desktop)
   await page.goto('/#/upcoming')
   await loaded(page)
-  await page.getByRole('button', { name: 'la 26.12.', exact: true }).click()
+  await page.getByRole('button', { name: 'Sat 26.12.', exact: true }).click()
   await expect(page.getByTestId('grid')).toBeVisible()
   await expect(page).toHaveURL(/#\/guide\?t=2026-12-26T/)
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choose, countChanged, describeSeries, withCurrent } from './options'
+import { choose, countChanged, withCurrent } from './options'
 
 describe('choose', () => {
   const defaults = { group: 'Default', endLate: 0, thisTime: false }
@@ -28,20 +28,5 @@ describe('withCurrent', () => {
     expect(withCurrent([0, 5, 10], 7)).toEqual([0, 5, 7, 10])
     expect(withCurrent([0, 5, 10], 5)).toEqual([0, 5, 10])
     expect(withCurrent([0, 5, 10], undefined)).toEqual([0, 5, 10])
-  })
-})
-
-describe('describeSeries', () => {
-  const describeIt = (values: Parameters<typeof describeSeries>[1]) =>
-    describeSeries('Granite Bay', values, 'Aurora One', 'Friday', '21.00')
-
-  it('tells what the options match', () => {
-    expect(describeIt({})).toBe('Matches by title: every showing of “Granite Bay” on any channel.')
-    expect(describeIt({ thisChannel: true, thisTime: true })).toBe(
-      'Matches by title: every showing of “Granite Bay” on Aurora One, at 21.00.',
-    )
-    expect(describeIt({ oneShowing: true, thisEpisode: true, thisWeekday: true })).toBe(
-      'Matches by title: one showing of this episode of “Granite Bay” on any channel, on Fridays at 21.00.',
-    )
   })
 })

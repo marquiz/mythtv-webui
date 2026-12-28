@@ -10,7 +10,7 @@ for (const viewport of [phone, { width: 1280, height: 800 }]) {
     await page.locator(label).click()
     const view = page.getByTestId('channel-day')
     await expect(view.getByRole('heading')).toContainText('Channel Three')
-    await expect(view.getByRole('heading')).toContainText('pe 25.12.')
+    await expect(view.getByRole('heading')).toContainText('Fri 25.12.')
     await expect(page).toHaveURL(/#\/channel\?t=2026-12-25T20:00&ch=1003/)
 
     // The programme airing at 20:00 is scrolled to the top, as far as the list scrolls.
@@ -43,10 +43,10 @@ test('picking the next day lists the next day', async ({ page }) => {
   await page.goto('/#/channel?t=2026-12-25T20:00&ch=1003')
   await loaded(page)
   const view = page.getByTestId('channel-day')
-  await expect(view.getByRole('heading')).toContainText('pe 25.12.')
+  await expect(view.getByRole('heading')).toContainText('Fri 25.12.')
   const today = await view.locator('.prog .title').allTextContents()
-  await page.getByRole('button', { name: 'la 26.12.' }).click()
-  await expect(view.getByRole('heading')).toContainText('la 26.12.')
+  await page.getByRole('button', { name: 'Sat 26.12.' }).click()
+  await expect(view.getByRole('heading')).toContainText('Sat 26.12.')
   await expect(page).toHaveURL(/t=2026-12-26T20:00/)
   const tomorrow = await view.locator('.prog .title').allTextContents()
   expect(tomorrow.length).toBeGreaterThan(5)

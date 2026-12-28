@@ -20,6 +20,7 @@
     timeForScroll,
     xOf,
   } from '../lib/grid'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { formatDay, formatTime } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -285,7 +286,7 @@
         {/each}
         {#if dataEndX < width}
           <div class="no-data" style:left="{dataEndX}px" style:width="{width - dataEndX}px">
-            <span>No guide data after {formatDay(new Date(dataEnd))} {formatTime(new Date(dataEnd))}</span>
+            <span>{i18n.t.app.noDataAfter(`${formatDay(new Date(dataEnd))} ${formatTime(new Date(dataEnd))}`)}</span>
           </div>
         {/if}
         {#if nowX >= 0 && nowX <= width}
@@ -297,7 +298,7 @@
   </div>
 
   {#if chooser}
-    <div class="chooser" style:left="{chooser.x}px" style:top="{chooser.y}px" role="dialog" aria-label="Choose a programme">
+    <div class="chooser" style:left="{chooser.x}px" style:top="{chooser.y}px" role="dialog" aria-label={i18n.t.guide.choose}>
       {#each chooser.progs as p (p.start)}
         <button onclick={() => open(p)}>
           <span class="time">{formatTime(new Date(p.startMs))}</span>

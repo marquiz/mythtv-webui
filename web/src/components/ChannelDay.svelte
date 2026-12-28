@@ -5,6 +5,7 @@
   import StatusIcon from './StatusIcon.svelte'
   import type { Channel } from '../lib/api.gen'
   import type { GuideData, Prog } from '../lib/guide-data'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { addDays, dayStart, formatDay, formatTime } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -48,13 +49,13 @@
 
 <div class="channel-day" data-testid="channel-day">
   <div class="head">
-    <button onclick={onBack} aria-label="Back to the guide">
+    <button onclick={onBack} aria-label={i18n.t.common.back}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" />
       </svg>
     </button>
     <h2>
-      {#if channel}<span class="num">{channel.number}</span> {channel.name}{:else}Unknown channel{/if}
+      {#if channel}<span class="num">{channel.number}</span> {channel.name}{:else}{i18n.t.guide.unknownChannel}{/if}
       <span class="day">{formatDay(day)}</span>
     </h2>
   </div>
@@ -79,7 +80,7 @@
         </button>
       </li>
     {:else}
-      <li class="empty">No programmes for this day.</li>
+      <li class="empty">{i18n.t.guide.noProgrammes}</li>
     {/each}
   </ol>
 </div>

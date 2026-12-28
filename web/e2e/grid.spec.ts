@@ -120,7 +120,7 @@ test('selecting a day and time scrolls the grid there', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await loaded(page)
-  await page.getByRole('button', { name: 'la 26.12.' }).click()
+  await page.getByRole('button', { name: 'Sat 26.12.' }).click()
   await page.getByLabel('Time of day').selectOption('21:00')
   // 21:00 on 26.12. is 19:00Z; Aurora One has a programme then.
   const cell = page.locator('[data-programme^="1001@2026-12-26T19:"], [data-programme^="1001@2026-12-26T18:"]')

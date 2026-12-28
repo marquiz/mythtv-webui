@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from './i18n/index.svelte'
 import { describeFreshness, Refresher, REFRESH_INTERVAL, type PageVisibility } from './refresh'
 
 class FakePage implements PageVisibility {
@@ -84,6 +85,8 @@ describe('Refresher', () => {
 })
 
 describe('describeFreshness', () => {
+  beforeEach(() => i18n.choose('en'))
+
   const now = Date.parse('2026-12-25T16:17:00Z')
 
   it('shows the update time when fresh', () => {

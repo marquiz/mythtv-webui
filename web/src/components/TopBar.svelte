@@ -2,6 +2,7 @@
      settings.
      It is outside the scrolling content, so it never scrolls away. -->
 <script lang="ts">
+  import { i18n } from '../lib/i18n/index.svelte'
   import { dayKey, formatDay } from '../lib/time'
   import type { Freshness } from '../lib/refresh'
   import type { View } from '../lib/url'
@@ -66,15 +67,15 @@
 <header class="topbar">
   <div class="title-row">
     <div class="brand">
-      <button class="home" onclick={onHome}>TV Guide</button>
+      <button class="home" onclick={onHome}>{i18n.t.app.title}</button>
       <div class="state">
         {#if replay}
-          <span class="badge" title="Showing saved data, moved to today">Replay</span>
+          <span class="badge" title={i18n.t.topBar.replayHint}>{i18n.t.topBar.replay}</span>
         {/if}
         <span class={['freshness', { stale: freshness.stale }]}>{freshness.label}</span>
       </div>
     </div>
-    <button class="search" onclick={onSearch} aria-label="Search" aria-current={view === 'search' ? 'page' : undefined}>
+    <button class="search" onclick={onSearch} aria-label={i18n.t.topBar.search} aria-current={view === 'search' ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path
           d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"
@@ -86,20 +87,20 @@
       </svg>
     </button>
     <button class="upcoming" onclick={onUpcoming} aria-current={view === 'upcoming' ? 'page' : undefined}>
-      Upcoming
+      {i18n.t.topBar.upcoming}
       {#if conflictCount > 0}
         <span class="count" data-testid="conflict-count">{conflictCount}</span>
-        <span class="sr-only">{conflictCount === 1 ? 'conflict' : 'conflicts'}</span>
+        <span class="sr-only">{i18n.t.topBar.conflicts(conflictCount)}</span>
       {/if}
     </button>
-    <button class="settings" onclick={onSettings} aria-label="Settings">
+    <button class="settings" onclick={onSettings} aria-label={i18n.t.topBar.settings}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
     </button>
   </div>
   <div class="nav-row">
-    <button class="now" onclick={onNow}>Now</button>
+    <button class="now" onclick={onNow}>{i18n.t.common.now}</button>
     <div class="chips" bind:this={chips}>
       {#each days as day (day.getTime())}
         <button
@@ -112,7 +113,7 @@
         </button>
       {/each}
     </div>
-    <select class="time" aria-label="Time of day" value={timeValue} onchange={(e) => onTime(e.currentTarget.value)}>
+    <select class="time" aria-label={i18n.t.topBar.time} value={timeValue} onchange={(e) => onTime(e.currentTarget.value)}>
       {#each timeOptions as t (t)}
         <option value={t}>{t.replace(':', '.')}</option>
       {/each}

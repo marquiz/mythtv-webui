@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -217,6 +218,9 @@ func wantError(t *testing.T, r response, status int, contains string) {
 		t.Errorf("got Content-Type %q, want application/json", ct)
 	}
 	e := decode[guide.ErrorReply](t, r)
+	if e.Code == "" {
+		t.Errorf("error %+v has no code", e)
+	}
 	if e.Error == "" || !strings.Contains(e.Error+" "+e.Detail, contains) {
 		t.Errorf("error %+v does not mention %q", e, contains)
 	}
@@ -408,5 +412,29 @@ func TestGzip(t *testing.T) {
 	}
 	if len(g.Channels) != 2 {
 		t.Errorf("unexpected guide %+v", g)
+	}
+}
+
+func TestErrorCodes(t *testing.T) {
+	for _, tt := range []struct {
+		err    error
+		status int
+		code   guide.ErrorCode
+	}{
+		{&mythtv.Error{Kind: mythtv.ErrUnreachable}, 502, guide.ErrorUnreachable},
+		{&mythtv.Error{Kind: mythtv.ErrTimeout}, 504, guide.ErrorTimeout},
+		{&mythtv.Error{Kind: mythtv.ErrBackend}, 502, guide.ErrorBackend},
+		{&mythtv.Error{Kind: mythtv.ErrLogin}, 502, guide.ErrorBackendLogin},
+		{&mythtv.Error{Kind: mythtv.ErrNotFound}, 404, guide.ErrorNotFound},
+		{&guide.InvalidOption{Option: guide.OptionGroup}, 400, guide.ErrorInvalidOption},
+		{guide.InvalidRule("too short"), 400, guide.ErrorInvalidRule},
+		{&guide.NotAllowed{Code: guide.ErrorHasRule, Reason: "has a rule"}, 409, guide.ErrorHasRule},
+		{guide.ErrNotLoaded, 503, guide.ErrorNotLoaded},
+		{errors.New("other"), 500, guide.ErrorInternal},
+	} {
+		e := toAPIError(tt.err)
+		if e.status != tt.status || e.code != tt.code {
+			t.Errorf("%v: got %d %q, want %d %q", tt.err, e.status, e.code, tt.status, tt.code)
+		}
 	}
 }

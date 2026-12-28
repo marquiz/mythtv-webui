@@ -20,7 +20,7 @@ for (const viewport of [phone, desktop]) {
     await field(page).fill('winter t')
     const view = page.getByTestId('search')
     await expect(view.getByRole('status')).toHaveText('1 match.')
-    await expect(view.getByRole('heading')).toHaveText(['la 26.12.'])
+    await expect(view.getByRole('heading')).toHaveText(['Sat 26.12.'])
     const item = view.locator('.item')
     await expect(item).toContainText('18.00–19.30 · Aurora Two')
     await expect(item).toContainText('Winter Tales (S)')

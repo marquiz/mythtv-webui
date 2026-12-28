@@ -6,6 +6,7 @@
   import type { Channel } from '../lib/api.gen'
   import type { GuideData } from '../lib/guide-data'
   import { genreFilters, type GenreFilter } from '../lib/genre'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { MIN_QUERY, MIN_RULE_TEXT, searchGuide, type SearchFilter } from '../lib/search'
   import { formatDay } from '../lib/time'
   import { groupByDay } from '../lib/upcoming'
@@ -63,12 +64,11 @@
   const days = $derived(groupByDay(matches.slice(0, LIMIT)))
 
   const summary = $derived.by((): string => {
-    if (idle) return `Type at least ${MIN_QUERY} letters of a title, or choose a filter.`
-    if (matches.length > LIMIT) return `${matches.length} matches, showing the first ${LIMIT}.`
-    if (matches.length === 1) return '1 match.'
-    if (matches.length > 1) return `${matches.length} matches.`
-    if (loading) return 'No matches yet.'
-    return filtered ? 'No upcoming programme matches with these filters.' : 'No upcoming programme matches.'
+    if (idle) return i18n.t.search.idle(MIN_QUERY)
+    if (matches.length > LIMIT) return i18n.t.search.tooMany(matches.length, LIMIT)
+    if (matches.length > 0) return i18n.t.search.matches(matches.length)
+    if (loading) return i18n.t.search.noneYet
+    return filtered ? i18n.t.search.noneFiltered : i18n.t.search.none
   })
 
   onMount(() => {
@@ -90,15 +90,15 @@
 <div class="search" data-testid="search">
   <div class="field">
     <div class="head">
-      <button onclick={onBack} aria-label="Back to the guide">
+      <button onclick={onBack} aria-label={i18n.t.common.back}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" />
         </svg>
       </button>
       <input
         type="search"
-        aria-label="Search by title"
-        placeholder="Search by title"
+        aria-label={i18n.t.search.label}
+        placeholder={i18n.t.search.label}
         autocomplete="off"
         enterkeyhint="search"
         value={filter.q}
@@ -113,26 +113,26 @@
         aria-expanded={choosingChannels}
         onclick={() => (choosingChannels = !choosingChannels)}
       >
-        Channels{#if on.length > 0}{` · ${on.length}`}{/if}
+        {i18n.t.search.channels}{#if on.length > 0}{` · ${on.length}`}{/if}
         <svg class={{ open: choosingChannels }} viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
           <path d="M5 9l7 7 7-7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" />
         </svg>
       </button>
-      <div class="types" role="group" aria-label="Types" bind:this={types}>
-        {#each genreFilters as [genre, label] (genre)}
+      <div class="types" role="group" aria-label={i18n.t.search.types} bind:this={types}>
+        {#each genreFilters as genre (genre)}
           <button
             class="chip type"
             data-genre={genre}
             aria-pressed={filter.genres.includes(genre)}
             onclick={() => onFilter({ genres: toggle<GenreFilter>(filter.genres, genre) })}
           >
-            {label}
+            {i18n.t.genres[genre]}
           </button>
         {/each}
       </div>
     </div>
     {#if choosingChannels}
-      <div class="channels" role="group" aria-label="Channels">
+      <div class="channels" role="group" aria-label={i18n.t.search.channels}>
         {#each channels as ch (ch.id)}
           <button class="chip" aria-pressed={on.includes(ch.id)} onclick={() => onFilter({ on: toggle(on, ch.id) })}>
             {ch.number} {ch.name}
@@ -143,14 +143,14 @@
     <div class="summary">
       <p role="status">
         {summary}
-        {#if loading && !idle}Some days are still loading.{/if}
+        {#if loading && !idle}{i18n.t.common.daysLoading}{/if}
       </p>
       {#if filtered}
-        <button onclick={() => onFilter({ genres: [], on: [] })}>Clear filters</button>
+        <button onclick={() => onFilter({ genres: [], on: [] })}>{i18n.t.search.clear}</button>
       {/if}
     </div>
     {#if onCustomRule && fitsRule}
-      <button class="record" onclick={() => onCustomRule(on)}>Record everything matching…</button>
+      <button class="record" onclick={() => onCustomRule(on)}>{i18n.t.search.record}</button>
     {/if}
   </div>
   <div class="results">
@@ -254,6 +254,7 @@
   }
   .record {
     width: 100%;
+    margin-top: 6px;
   }
   .results {
     flex: 1;

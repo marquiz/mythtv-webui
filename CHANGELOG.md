@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.6.0
+
+- Filter the search by type and channel, also without a text: "Film & drama"
+  alone lists the films and series of the week. Some channels do not send the
+  types; their programmes are under "No type". The channels are remembered for
+  the next search.
+- The guide is available in Finnish. It follows the browser's language, unless
+  another is chosen in the settings. In English, the weekdays are now in English
+  too.
+- These choices, like the hidden channels, are kept in the browser, and
+  nothing is stored on the server.
+- The channel of a custom rule is kept when the page is reloaded.
+- Error replies of the API have a `code`, and the message of a refused change
+  (409) has moved from `detail` to `error`.
+
 ## v0.5.0
 
 - The guide refuses requests for hostnames that it does not know, so that a

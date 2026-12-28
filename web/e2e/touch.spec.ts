@@ -93,6 +93,39 @@ for (const viewport of widths) {
   })
 }
 
+for (const viewport of widths) {
+  test(`fits in Finnish at ${viewport.width} px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.addInitScript(() => localStorage.setItem('language', '"fi"'))
+    const check = async (view: string) => {
+      expect(await smallTargets(page), view).toEqual([])
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      expect(overflow, view).toBeLessThanOrEqual(0)
+    }
+    await page.goto('/')
+    await expect(page.getByText('Ladataan ohjelmaopasta')).toHaveCount(0)
+    // The top bar has everything: the badge, the conflicts and the last button.
+    await expect(page.getByText('Toisto')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('conflict-count')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Asetukset' })).toBeInViewport({ ratio: 1 })
+    await check('guide')
+
+    const target = viewport.width < 600 ? '[data-testid="current"]' : '[data-testid="cells"] .cell:not(.short)'
+    await page.locator(target).first().click()
+    await expect(page.getByTestId('details')).toContainText('Ajastus ei ole käytössä')
+    await check('details')
+
+    await page.goto('/#/search?q=news&genre=news')
+    await expect(page.getByTestId('search').locator('.item').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Kanavat' }).click()
+    await expect(page.getByRole('button', { name: 'Poista suodattimet' })).toBeVisible()
+    await check('search')
+    await page.goto('/#/settings')
+    await expect(page.getByRole('combobox', { name: 'Kieli' })).toBeVisible()
+    await check('settings')
+  })
+}
+
 test('short-programme chooser options are big enough', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')

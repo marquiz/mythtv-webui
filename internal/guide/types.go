@@ -273,8 +273,45 @@ type UpcomingReply struct {
 	Freshness  `tstype:",extends"`
 }
 
+// ErrorCode tells the kind of an error, for showing it in the user's language.
+type ErrorCode string
+
+const (
+	// Problems with MythTV.
+	ErrorUnreachable  ErrorCode = "unreachable"
+	ErrorTimeout      ErrorCode = "timeout"
+	ErrorBackend      ErrorCode = "backend"
+	ErrorBackendLogin ErrorCode = "backendLogin"
+
+	// Requests that are refused.
+	ErrorLoginRequired       ErrorCode = "loginRequired"
+	ErrorUnknownHost         ErrorCode = "unknownHost"
+	ErrorCrossOrigin         ErrorCode = "crossOrigin"
+	ErrorWritesDisabled      ErrorCode = "writesDisabled"
+	ErrorExpressionsDisabled ErrorCode = "expressionsDisabled"
+
+	// Requests that are wrong.
+	ErrorInvalidRequest ErrorCode = "invalidRequest"
+	ErrorInvalidOption  ErrorCode = "invalidOption"
+	ErrorInvalidRule    ErrorCode = "invalidRule"
+	ErrorNotFound       ErrorCode = "notFound"
+
+	// Writes that do not fit the current state.
+	ErrorProgrammeEnded ErrorCode = "programmeEnded"
+	ErrorHasRule        ErrorCode = "hasRule"
+	ErrorNotRecurring   ErrorCode = "notRecurring"
+	ErrorNotRemovable   ErrorCode = "notRemovable"
+	// ErrorRuleExists has the title of the rule as its detail.
+	ErrorRuleExists ErrorCode = "ruleExists"
+
+	ErrorNotLoaded ErrorCode = "notLoaded"
+	ErrorInternal  ErrorCode = "internal"
+)
+
 // ErrorReply is the body of every error response.
 type ErrorReply struct {
+	Code ErrorCode `json:"code"`
+	// Error and Detail are in English. Detail can also be MythTV's message.
 	Error  string `json:"error"`
 	Detail string `json:"detail,omitempty"`
 }

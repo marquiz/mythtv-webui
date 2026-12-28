@@ -25,7 +25,7 @@ test('opens at the current time', async ({ page }) => {
   await page.goto('/')
   await loaded(page)
   await expect(page.getByTestId('scrubber')).toContainText('18.05')
-  await expect(page.getByRole('button', { name: 'pe 25.12.' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Fri 25.12.' })).toHaveAttribute('aria-pressed', 'true')
   await expectRowsAt(page, local('2026-12-25T18:05'))
 })
 
@@ -39,7 +39,7 @@ test('now marker advances', async ({ page }) => {
 test('jump to tonight and back to now', async ({ page }) => {
   await page.goto('/')
   await loaded(page)
-  await page.getByRole('button', { name: 'la 26.12.' }).click()
+  await page.getByRole('button', { name: 'Sat 26.12.' }).click()
   await page.getByLabel('Time of day').selectOption('21:00')
   await expect(page.getByTestId('scrubber')).toContainText('21.00')
   await expectRowsAt(page, local('2026-12-26T21:00'))
@@ -47,7 +47,7 @@ test('jump to tonight and back to now', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Now', exact: true }).click()
   await expect(page.getByTestId('scrubber')).toContainText('18.05')
-  await expect(page.getByRole('button', { name: 'pe 25.12.' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Fri 25.12.' })).toHaveAttribute('aria-pressed', 'true')
   await expectRowsAt(page, local('2026-12-25T18:05'))
 })
 
@@ -58,7 +58,7 @@ test('controls stay visible when scrolled to the last channel', async ({ page })
   await list.evaluate((el) => (el.scrollTop = el.scrollHeight))
   await expect(page.locator('[data-channel]').last()).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Now', exact: true })).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'pe 25.12.' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Fri 25.12.' })).toBeInViewport()
   await expect(page.getByTestId('scrubber')).toBeInViewport()
 })
 

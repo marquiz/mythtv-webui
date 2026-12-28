@@ -40,7 +40,7 @@ test('phone: before the first day says there is no data', async ({ page }) => {
   await page.setViewportSize(phone)
   await page.goto('/#/guide?t=2026-12-23T12:00')
   await loaded(page)
-  await expect(page.getByRole('status').filter({ hasText: 'No guide data before to 24.12. 00.00' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'No guide data before Thu 24.12. 00.00' })).toBeVisible()
 })
 
 test('grid: the time after the data is shaded and labelled', async ({ page }) => {

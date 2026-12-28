@@ -133,7 +133,7 @@ func (s *Scheduler) RecordMatching(ctx context.Context, m RuleMatch, typ RuleTyp
 	}
 	for _, r := range rules {
 		if r.SearchType == mythtv.SearchTypePower && strings.TrimSpace(r.Description) == expression {
-			return WriteReply{}, notAllowed(fmt.Sprintf("the rule %q already records these", r.Title))
+			return WriteReply{}, &NotAllowed{Code: ErrorRuleExists, Reason: "a rule already records these", Detail: r.Title}
 		}
 	}
 

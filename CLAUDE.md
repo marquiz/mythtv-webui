@@ -23,6 +23,7 @@ details of a private network, not even in tests, examples or commit messages.
 - `internal/auth`: the optional OpenID Connect login and its sessions
 - `internal/server`: HTTP routes, error mapping, serving the SPA
 - `web/src/lib`: data loading, time, URL state; `web/src/components`: the views
+- `web/src/lib/i18n`: every text of the UI, in English and Finnish
 - `web/e2e`: Playwright tests
 - `charts/mythtv-guide`: Helm chart
 
@@ -43,6 +44,9 @@ details of a private network, not even in tests, examples or commit messages.
 - MythTV details and logic belong in Go; the web code is mostly layout.
 - The API uses UTC. The UI shows local time, and local days can be 23 or 25
   hours long: use the helpers in `web/src/lib/time.ts`.
+- No text for the user in the components or in `web/src/lib`: add it to both
+  `i18n/en.ts` and `i18n/fi.ts`, as a whole sentence. The server's errors have a
+  code (`ErrorCode` in `internal/guide/types.go`), which the UI translates.
 - The view state lives in the URL hash and changes only through `Router`
   (`web/src/lib/url.ts`).
 - Touch targets are at least 44x44 px, and nothing depends on hover.

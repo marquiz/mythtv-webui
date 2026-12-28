@@ -3,6 +3,7 @@
 <script lang="ts">
   import ProgrammeList from './ProgrammeList.svelte'
   import type { Channel, UpcomingReply } from '../lib/api.gen'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { formatDay } from '../lib/time'
   import { groupUpcoming, notEnded } from '../lib/upcoming'
   import type { ProgrammeRef } from '../lib/url'
@@ -29,19 +30,19 @@
 
 <div class="upcoming" data-testid="upcoming">
   {#if !upcoming}
-    <p>{failed ? 'Could not load the upcoming recordings.' : 'Loading…'}</p>
+    <p>{failed ? i18n.t.upcoming.failed : i18n.t.common.loading}</p>
   {:else if empty}
-    <p>Nothing is scheduled to record.</p>
+    <p>{i18n.t.upcoming.empty}</p>
   {:else}
     {#if conflicts.length > 0}
       <section class="conflicts" data-testid="conflicts">
-        <h2>Conflicts</h2>
+        <h2>{i18n.t.upcoming.conflicts}</h2>
         <ProgrammeList programmes={conflicts} {channels} {now} showDay {onOpen} />
       </section>
     {/if}
     {#if groups.recording.length > 0}
       <section>
-        <h2>Recording now</h2>
+        <h2>{i18n.t.upcoming.recording}</h2>
         <ProgrammeList programmes={groups.recording} {channels} {now} {onOpen} />
       </section>
     {/if}

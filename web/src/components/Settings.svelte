@@ -1,40 +1,56 @@
-<!-- Channel settings: hide channels on this device. Nothing is sent to the
-     backend. -->
+<!-- Settings of this device: the language and the hidden channels. Nothing is
+     sent to the server. -->
 <script lang="ts">
   import type { Channel } from '../lib/api.gen'
-  import { genreLabels } from '../lib/genre'
+  import { genres } from '../lib/genre'
   import { hidden } from '../lib/hidden.svelte'
+  import { i18n, isLanguage, languageNames } from '../lib/i18n/index.svelte'
 
   let { channels, onBack }: { channels: Channel[]; onBack: () => void } = $props()
+
+  function chooseLanguage(value: string) {
+    i18n.choose(isLanguage(value) ? value : null)
+  }
 
   const hiddenChannels = $derived(channels.filter((c) => hidden.ids.includes(c.id)))
 </script>
 
 <div class="settings" data-testid="settings">
   <div class="head">
-    <button onclick={onBack} aria-label="Back to the guide">
+    <button onclick={onBack} aria-label={i18n.t.common.back}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" />
       </svg>
     </button>
-    <h2>Channels</h2>
+    <h2>{i18n.t.settings.title}</h2>
   </div>
   <div class="body">
-    <p class="note">Hidden channels are not shown in the guide on this device. MythTV is not changed.</p>
+    <label class="language">
+      <span>{i18n.t.settings.language}</span>
+      <select value={i18n.choice ?? ''} onchange={(e) => chooseLanguage(e.currentTarget.value)}>
+        <option value="">{i18n.t.settings.automatic}</option>
+        {#each Object.entries(languageNames) as [language, name] (language)}
+          <option value={language} lang={language}>{name}</option>
+        {/each}
+      </select>
+    </label>
+
+    <h3>{i18n.t.settings.channels}</h3>
+    <p class="note">{i18n.t.settings.note}</p>
 
     {#if hiddenChannels.length > 0}
-      <h3>Hidden</h3>
+      <h3>{i18n.t.settings.hidden}</h3>
       <ul class="hidden-list">
         {#each hiddenChannels as ch (ch.id)}
           <li>
             <span><strong>{ch.number}</strong> {ch.name}</span>
-            <button onclick={() => hidden.set(ch.id, false)}>Show</button>
+            <button onclick={() => hidden.set(ch.id, false)}>{i18n.t.settings.show}</button>
           </li>
         {/each}
       </ul>
     {/if}
 
-    <h3>All channels</h3>
+    <h3>{i18n.t.settings.allChannels}</h3>
     <ul class="all">
       {#each channels as ch (ch.id)}
         <li>
@@ -50,13 +66,13 @@
       {/each}
     </ul>
 
-    <h3>Programme colours</h3>
+    <h3>{i18n.t.settings.colours}</h3>
     <ul class="legend" data-testid="legend">
-      {#each Object.entries(genreLabels) as [genre, label] (genre)}
-        <li data-genre={genre}>{label}</li>
+      {#each genres as genre (genre)}
+        <li data-genre={genre}>{i18n.t.genres[genre]}</li>
       {/each}
     </ul>
-    <p class="note">Programmes that the channel sends without a type are grey.</p>
+    <p class="note">{i18n.t.settings.coloursNote}</p>
   </div>
 </div>
 
@@ -132,6 +148,23 @@
     gap: 12px;
     min-height: 48px;
     cursor: pointer;
+  }
+  .language {
+    margin-top: 8px;
+  }
+  .language span {
+    flex: 1;
+  }
+  select {
+    flex: 0 1 60%;
+    min-width: 0;
+    min-height: var(--tap);
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
   }
   input[type='checkbox'] {
     width: 24px;

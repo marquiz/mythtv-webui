@@ -1,9 +1,10 @@
 // The app's reactive state around GuideData. Components read `version` to
 // re-render when the guide data changes.
 
-import { addRule, ApiError, deleteRule, getDetails, getGuide, getMode, getUpcoming } from './api'
+import { addRule, ApiError, deleteRule, getDetails, getGuide, getMode, getUpcoming, toApiError } from './api'
 import type { Details, Mode, RuleMatch, UpcomingReply, WriteReply } from './api.gen'
 import { GuideData, programmeKey } from './guide-data'
+import { i18n } from './i18n/index.svelte'
 import { GuideLoader } from './loader'
 import type { OptionValues } from './options'
 import { dayKey } from './time'
@@ -17,7 +18,8 @@ export type Change =
 
 /** The message shown after a change. Failed changes can be retried. */
 export interface Notice {
-  text: string
+  /** Returns the text in the current language. */
+  text: () => string
   retry?: Change
   /** The change that undoes the one made. */
   undo?: Change
@@ -34,13 +36,6 @@ function send(c: Change): Promise<WriteReply> {
   const programme = { channelId: c.channelId, start: c.start }
   if (c.kind === 'recordShowing') return addRule({ ...programme, type: 'single', options })
   return addRule({ ...programme, type: oneShowing ? 'one' : 'all', options })
-}
-
-/** The message for a new custom rule. */
-function describeSaved(matches: number): string {
-  if (matches === 0) return 'Saved. No upcoming programmes match yet.'
-  if (matches === 1) return 'Saved. It applies to 1 upcoming programme so far.'
-  return `Saved. It applies to ${matches} upcoming programmes so far.`
 }
 
 export class Store {
@@ -73,7 +68,7 @@ export class Store {
       this.mode = await getMode()
       await this.loader.loadAll(viewDay, new Date())
     } catch (e) {
-      this.loadError = e instanceof ApiError ? e : new ApiError(0, String(e))
+      this.loadError = toApiError(e)
     }
   }
 
@@ -97,23 +92,24 @@ export class Store {
    * change failed.
    */
   async change(c: Change, viewDay: Date): Promise<ApiError | null> {
-    if (this.changing) return new ApiError(0, 'Another change is being made')
+    if (this.changing) return new ApiError(0, 'busy', 'Another change is being made')
     this.changing = c
     this.notice = null
     try {
       const reply = await send(c)
       if (reply.pending) {
-        this.notice = { text: 'Saved. MythTV is still updating its schedule.' }
+        this.notice = { text: () => i18n.t.change.pending }
         setTimeout(() => this.reloadSchedule(viewDay).catch(() => {}), PENDING_RELOAD)
       }
       if (reply.ruleId) {
         const undo: Change = { kind: 'removeRule', ruleId: reply.ruleId }
-        this.notice = { text: describeSaved(reply.matches ?? 0), undo }
+        const matches = reply.matches ?? 0
+        this.notice = { text: () => i18n.t.change.saved(matches), undo }
       }
     } catch (e) {
-      const err = e instanceof ApiError ? e : new ApiError(0, String(e))
+      const err = toApiError(e)
       // The form for custom rules shows its errors itself.
-      if (c.kind !== 'customRule') this.notice = { text: `Not saved: ${err.detail || err.message}`, retry: c }
+      if (c.kind !== 'customRule') this.notice = { text: () => i18n.t.change.notSaved(err.fullText), retry: c }
       this.changing = null
       // The schedule has changed elsewhere: show its current state.
       if (err.status === 409) this.reloadSchedule(viewDay).catch(() => {})

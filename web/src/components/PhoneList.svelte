@@ -6,6 +6,7 @@
   import StatusIcon from './StatusIcon.svelte'
   import type { Channel } from '../lib/api.gen'
   import type { GuideData, Prog } from '../lib/guide-data'
+  import { i18n } from '../lib/i18n/index.svelte'
   import { formatTime } from '../lib/time'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -113,7 +114,7 @@
               <StatusIcon status={row.current.status} />
             </button>
           {:else}
-            <div class="prog empty">No programme</div>
+            <div class="prog empty">{i18n.t.guide.noProgramme}</div>
           {/if}
           {#if row.next}
             <button

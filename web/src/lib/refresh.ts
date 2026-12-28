@@ -1,5 +1,6 @@
 // Periodic refresh of the data in view, and how fresh it is.
 
+import { i18n } from './i18n/index.svelte'
 import { formatTime } from './time'
 
 export const REFRESH_INTERVAL = 5 * 60_000
@@ -83,12 +84,13 @@ export interface Freshness {
  * MythTV, and whether that or the last request failed.
  */
 export function describeFreshness(updatedAt: string, serverStale: boolean, failed: boolean, now: number): Freshness {
-  if (!updatedAt) return { stale: failed, label: failed ? 'Stale' : '' }
+  const t = i18n.t.freshness
+  if (!updatedAt) return { stale: failed, label: failed ? t.stale : '' }
   const updated = Date.parse(updatedAt)
-  if (!serverStale && !failed) return { stale: false, label: `Updated ${formatTime(new Date(updated))}` }
+  if (!serverStale && !failed) return { stale: false, label: t.updated(formatTime(new Date(updated))) }
   const minutes = Math.max(0, Math.round((now - updated) / 60_000))
-  let age = `${minutes} min ago`
-  if (minutes >= 120) age = `${Math.round(minutes / 60)} h ago`
-  else if (minutes < 1) age = 'just now'
-  return { stale: true, label: `Stale · updated ${age}` }
+  let age = t.minutesAgo(minutes)
+  if (minutes >= 120) age = t.hoursAgo(Math.round(minutes / 60))
+  else if (minutes < 1) age = t.justNow
+  return { stale: true, label: t.staleSince(age) }
 }

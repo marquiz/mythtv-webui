@@ -1,6 +1,8 @@
 // Local-time helpers. The API uses ISO-8601 UTC; everything shown uses the
-// device time zone, a 24-hour clock and Finnish date formatting. Local days
-// are computed in the device time zone, so DST days are 23 or 25 hours long.
+// device time zone, a 24-hour clock and Finnish date formatting, with weekdays
+// in the language of the UI. Local days are computed in the device time zone, so DST days are 23 or 25 hours long.
+
+import { i18n } from './i18n/index.svelte'
 
 const MINUTE = 60_000
 
@@ -9,7 +11,10 @@ const timeFormat = new Intl.DateTimeFormat('fi-FI', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
-const weekdayFormat = new Intl.DateTimeFormat('fi-FI', { weekday: 'short' })
+const weekdayFormats = {
+  en: new Intl.DateTimeFormat('en-GB', { weekday: 'short' }),
+  fi: new Intl.DateTimeFormat('fi-FI', { weekday: 'short' }),
+}
 const dateFormat = new Intl.DateTimeFormat('fi-FI', { day: 'numeric', month: 'numeric' })
 
 /** Formats the local time of day, e.g. "18.05". */
@@ -17,14 +22,14 @@ export function formatTime(t: Date): string {
   return timeFormat.format(t)
 }
 
-/** Formats a day for a day chip, e.g. "to 25.12." */
-export function formatDay(t: Date): string {
-  return `${weekdayFormat.format(t)} ${dateFormat.format(t)}`
+/** Formats the short name of the weekday, e.g. "Fri" or "pe". */
+export function formatWeekday(t: Date): string {
+  return weekdayFormats[i18n.language].format(t)
 }
 
-/** Formats the weekday in English, like the rest of the UI's text. */
-export function formatWeekday(t: Date): string {
-  return t.toLocaleDateString('en-GB', { weekday: 'long' })
+/** Formats a day for a day chip, e.g. "Fri 25.12." */
+export function formatDay(t: Date): string {
+  return `${formatWeekday(t)} ${dateFormat.format(t)}`
 }
 
 /** Formats a duration in minutes, e.g. "1 h 35 min". */

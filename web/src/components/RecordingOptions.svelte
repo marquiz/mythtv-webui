@@ -4,6 +4,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import type { Option, OptionLayout, OptionsReply, Repeats } from '../lib/api.gen'
+  import { i18n } from '../lib/i18n/index.svelte'
   import {
     choose,
     commonOptions,
@@ -24,7 +25,7 @@
   }: {
     layout: OptionLayout
     /** The programme to record, for the labels; not set for a custom rule. */
-    programme?: { channel: string; weekday: string; time: string; hasDescription: boolean }
+    programme?: { channel: string; weekday: number; time: string; hasDescription: boolean }
     /** The options that differ from the defaults. */
     choice: OptionValues
     load: () => Promise<OptionsReply>
@@ -34,12 +35,12 @@
     buttons: Snippet<[OptionValues]>
   } = $props()
 
-  const repeatsLabels: [Repeats, string][] = [
-    ['none', "Don't skip"],
-    ['subtitle', 'Subtitle'],
-    ['description', 'Description'],
-    ['subtitleAndDescription', 'Subtitle and description'],
-    ['subtitleThenDescription', 'Subtitle, or else description'],
+  const repeats: Repeats[] = [
+    'none',
+    'subtitle',
+    'description',
+    'subtitleAndDescription',
+    'subtitleThenDescription',
   ]
 
   let reply = $state<OptionsReply | null>(null)
@@ -108,69 +109,69 @@
 {#snippet control(option: Option)}
   {#if option === 'group'}
     <label class="field">
-      <span>Group</span>
+      <span>{i18n.t.options.group}</span>
       <select value={values.group} disabled={!reply} onchange={(e) => set({ group: e.currentTarget.value })}>
         {#each reply?.groups ?? [] as group (group)}
           <option value={group}>{group}</option>
         {/each}
       </select>
     </label>
-  {:else if option === 'thisChannel'}
-    {@render check(`Only on ${programme?.channel}`, values.thisChannel, (on) => set({ thisChannel: on }))}
-  {:else if option === 'thisTime'}
+  {:else if option === 'thisChannel' && programme}
+    {@render check(i18n.t.options.thisChannel(programme.channel), values.thisChannel, (on) => set({ thisChannel: on }))}
+  {:else if option === 'thisTime' && programme}
     <!-- The weekday includes the time, so only one of them is on. -->
-    {@render check(`Only at ${programme?.time}, any day`, values.thisTime, (on) =>
+    {@render check(i18n.t.options.thisTime(programme.time), values.thisTime, (on) =>
       set(on ? { thisTime: true, thisWeekday: false } : { thisTime: false }),
     )}
-  {:else if option === 'thisWeekday'}
-    {@render check(`Only on ${programme?.weekday}s at ${programme?.time}`, values.thisWeekday, (on) =>
+  {:else if option === 'thisWeekday' && programme}
+    {@render check(i18n.t.options.thisWeekday(programme.weekday, programme.time), values.thisWeekday, (on) =>
       set(on ? { thisWeekday: true, thisTime: false } : { thisWeekday: false }),
     )}
   {:else if option === 'thisEpisode'}
-    {@render check('Only this episode', values.thisEpisode, (on) => set({ thisEpisode: on }))}
+    {@render check(i18n.t.options.thisEpisode, values.thisEpisode, (on) => set({ thisEpisode: on }))}
   {:else if option === 'oneShowing'}
-    {@render check('Record just one showing', values.oneShowing, (on) => set({ oneShowing: on }))}
+    {@render check(i18n.t.options.oneShowing, values.oneShowing, (on) => set({ oneShowing: on }))}
   {:else if option === 'repeats'}
     <label class="field">
-      <span>Skip repeats by</span>
+      <span>{i18n.t.options.repeats}</span>
       <select
         value={values.repeats}
         disabled={!reply}
         onchange={(e) => set({ repeats: e.currentTarget.value as Repeats })}
       >
-        {#each repeatsLabels as [value, text] (value)}
-          <option {value}>{text}</option>
+        {#each repeats as value (value)}
+          <option {value}>{i18n.t.repeats[value]}</option>
         {/each}
       </select>
     </label>
   {:else if option === 'keepAtMost'}
-    {@render number('Keep at most', values.keepAtMost, [0, 1, 2, 3, 5, 10, 20, 50], (n) => (n === 0 ? 'All' : String(n)), (n) =>
+    {@render number(i18n.t.options.keepAtMost, values.keepAtMost, [0, 1, 2, 3, 5, 10, 20, 50], (n) => (n === 0 ? i18n.t.options.keepAll : String(n)), (n) =>
       set({ keepAtMost: n }),
     )}
-    <p class="note">With a limit, the oldest recording is deleted to make room for a new one.</p>
+    <p class="note">{i18n.t.options.keepNote}</p>
   {:else if option === 'customRule'}
-    <button type="button" class="custom" onclick={onCustomRule}>Custom rule…</button>
+    <button type="button" class="custom" onclick={onCustomRule}>{i18n.t.options.customRule}</button>
   {:else if option === 'startEarly'}
-    {@render number('Start early', values.startEarly, [0, 1, 2, 5, 10, 15, 30, 60], (n) => `${n} min`, (n) =>
+    {@render number(i18n.t.options.startEarly, values.startEarly, [0, 1, 2, 5, 10, 15, 30, 60], (n) => `${n} min`, (n) =>
       set({ startEarly: n }),
     )}
   {:else if option === 'endLate'}
-    {@render number('End late', values.endLate, [0, 1, 2, 5, 10, 15, 30, 60], (n) => `${n} min`, (n) =>
+    {@render number(i18n.t.options.endLate, values.endLate, [0, 1, 2, 5, 10, 15, 30, 60], (n) => `${n} min`, (n) =>
       set({ endLate: n }),
     )}
   {:else if option === 'priority'}
-    {@render number('Priority', values.priority, [-10, -5, -2, -1, 0, 1, 2, 5, 10], (n) => (n > 0 ? `+${n}` : String(n)), (n) =>
+    {@render number(i18n.t.options.priority, values.priority, [-10, -5, -2, -1, 0, 1, 2, 5, 10], (n) => (n > 0 ? `+${n}` : String(n)), (n) =>
       set({ priority: n }),
     )}
   {:else if option === 'autoExpire'}
-    {@render check('Delete when the disk is full', values.autoExpire, (on) => set({ autoExpire: on }))}
+    {@render check(i18n.t.options.autoExpire, values.autoExpire, (on) => set({ autoExpire: on }))}
   {/if}
 {/snippet}
 
 {#if failed}
   <p class="failed" role="alert">
-    <span>The options could not be loaded. Recording uses the defaults.</span>
-    <button type="button" onclick={fetchOptions}>Retry</button>
+    <span>{i18n.t.options.failed}</span>
+    <button type="button" onclick={fetchOptions}>{i18n.t.common.retry}</button>
   </p>
 {:else}
   {#each main as option (option)}
@@ -183,17 +184,17 @@
 {#if !failed && more.length > 0}
   <details class="more" data-testid="more-options">
     <summary>
-      More options
-      {#if changed > 0}<span class="changed">· {changed} changed</span>{/if}
+      {i18n.t.options.more}
+      {#if changed > 0}<span class="changed">· {i18n.t.options.changed(changed)}</span>{/if}
     </summary>
     {#if moreSeries.length > 0}
-      <h3>Series</h3>
+      <h3>{i18n.t.options.series}</h3>
       {#each moreSeries as option (option)}
         {@render control(option)}
       {/each}
     {/if}
     {#if moreCommon.length > 0}
-      <h3>Any recording</h3>
+      <h3>{i18n.t.options.any}</h3>
       {#each moreCommon as option (option)}
         {@render control(option)}
       {/each}

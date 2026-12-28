@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { i18n } from './i18n/index.svelte'
 import {
   addDays,
   dayHours,
@@ -29,9 +30,15 @@ describe('formatting', () => {
     expect(formatTime(new Date('2026-12-25T22:30:00Z'))).toBe('00.30')
   })
 
-  it('formats day chips in Finnish', () => {
-    expect(formatDay(new Date('2026-12-25T10:00:00Z'))).toBe('pe 25.12.')
-    expect(formatDay(new Date('2026-12-28T10:00:00Z'))).toBe('ma 28.12.')
+  it('formats days with the weekday in the language of the UI', () => {
+    const friday = new Date('2026-12-25T10:00:00Z')
+    const monday = new Date('2026-12-28T10:00:00Z')
+    i18n.choose('en')
+    expect(formatDay(friday)).toBe('Fri 25.12.')
+    expect(formatDay(monday)).toBe('Mon 28.12.')
+    i18n.choose('fi')
+    expect(formatDay(friday)).toBe('pe 25.12.')
+    expect(formatDay(monday)).toBe('ma 28.12.')
   })
 
   it('formats durations', () => {

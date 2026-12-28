@@ -4,7 +4,8 @@
      time is reported with done=false; on release it is snapped to 5 minutes
      and reported with done=true. -->
 <script lang="ts">
-  import { formatDay, formatTime } from '../lib/time'
+  import { i18n } from '../lib/i18n/index.svelte'
+  import { formatDay, formatTime, formatWeekday } from '../lib/time'
 
   let {
     value,
@@ -42,7 +43,7 @@
       out.push({
         x: width / 2 + (t - v) * pxPerMs,
         label: h % 3 === 0 ? String(h).padStart(2, '0') : '',
-        day: h === 0 ? formatDay(d).split(' ')[0] : '',
+        day: h === 0 ? formatWeekday(d) : '',
       })
     }
     return out
@@ -116,7 +117,7 @@
   bind:clientWidth={width}
   role="slider"
   tabindex="0"
-  aria-label="Time"
+  aria-label={i18n.t.guide.time}
   aria-valuemin={0}
   aria-valuemax={0}
   aria-valuenow={value.getTime()}
@@ -135,7 +136,7 @@
     {/if}
   {/each}
   {#if nowX >= 0 && nowX <= width}
-    <span class="now" style:left="{nowX}px" title="Now"></span>
+    <span class="now" style:left="{nowX}px" title={i18n.t.common.now}></span>
   {/if}
   <span class="thumb">{formatTime(value)}</span>
 </div>

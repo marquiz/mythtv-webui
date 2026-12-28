@@ -2,7 +2,7 @@
      label for screen readers and, with showLabel, as visible text. -->
 <script lang="ts">
   import type { Status } from '../lib/api.gen'
-  import { statusLabels } from '../lib/status'
+  import { i18n } from '../lib/i18n/index.svelte'
 
   let { status, showLabel = false }: { status: Status; showLabel?: boolean } = $props()
 </script>
@@ -24,9 +24,9 @@
       {/if}
     </svg>
     {#if showLabel}
-      <span class="label">{statusLabels[status]}</span>
+      <span class="label">{i18n.t.status[status]}</span>
     {:else}
-      <span class="sr-only">{statusLabels[status]}</span>
+      <span class="sr-only">{i18n.t.status[status]}</span>
     {/if}
   </span>
 {/if}

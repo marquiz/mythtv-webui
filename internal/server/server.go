@@ -83,7 +83,7 @@ func New(cfg Config) *Server {
 
 	// Anything else under /api is unknown; nothing is forwarded to MythTV.
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, &apiError{status: http.StatusNotFound, msg: "unknown API endpoint"})
+		writeError(w, &apiError{status: http.StatusNotFound, code: guide.ErrorInvalidRequest, msg: "unknown API endpoint"})
 	})
 	return s
 }
@@ -108,7 +108,7 @@ func (s *Server) route(method, path string, h http.HandlerFunc) {
 	s.mux.HandleFunc(method+" "+path, h)
 	s.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", method)
-		writeError(w, &apiError{status: http.StatusMethodNotAllowed, msg: "method not allowed"})
+		writeError(w, &apiError{status: http.StatusMethodNotAllowed, code: guide.ErrorInvalidRequest, msg: "method not allowed"})
 	})
 }
 
@@ -211,6 +211,7 @@ func timeParam(v, name string) (time.Time, error) {
 // apiError is an error with its HTTP status.
 type apiError struct {
 	status int
+	code   guide.ErrorCode
 	msg    string
 	detail string
 	// hidden is a detail that is logged but not sent, as it can have internal
@@ -222,10 +223,10 @@ func (e *apiError) Error() string {
 	return e.msg + ": " + e.detail
 }
 
-var errWritesDisabled = &apiError{status: http.StatusForbidden, msg: "writes are disabled"}
+var errWritesDisabled = &apiError{status: http.StatusForbidden, code: guide.ErrorWritesDisabled, msg: "writes are disabled"}
 
 func badRequest(param, problem string) error {
-	return &apiError{status: http.StatusBadRequest, msg: "invalid parameter " + param, detail: problem}
+	return &apiError{status: http.StatusBadRequest, code: guide.ErrorInvalidRequest, msg: "invalid parameter " + param, detail: problem}
 }
 
 // toAPIError maps an error to an HTTP status and message.
@@ -236,33 +237,34 @@ func toAPIError(err error) *apiError {
 	}
 	var invalid *guide.InvalidOption
 	if errors.As(err, &invalid) {
-		return &apiError{status: http.StatusBadRequest, msg: "invalid option " + string(invalid.Option), detail: invalid.Problem}
+		return &apiError{status: http.StatusBadRequest, code: guide.ErrorInvalidOption, msg: "invalid option " + string(invalid.Option), detail: invalid.Problem}
 	}
 	var invalidRule guide.InvalidRule
 	if errors.As(err, &invalidRule) {
-		return &apiError{status: http.StatusBadRequest, msg: "invalid rule", detail: invalidRule.Error()}
+		return &apiError{status: http.StatusBadRequest, code: guide.ErrorInvalidRule, msg: "invalid rule", detail: invalidRule.Error()}
 	}
-	if errors.Is(err, guide.ErrNotAllowed) {
-		return &apiError{status: http.StatusConflict, msg: "not possible", detail: err.Error()}
+	var notAllowed *guide.NotAllowed
+	if errors.As(err, &notAllowed) {
+		return &apiError{status: http.StatusConflict, code: notAllowed.Code, msg: notAllowed.Reason, detail: notAllowed.Detail}
 	}
 	if errors.Is(err, guide.ErrNotLoaded) {
-		return &apiError{status: http.StatusServiceUnavailable, msg: "guide data not loaded yet", detail: err.Error()}
+		return &apiError{status: http.StatusServiceUnavailable, code: guide.ErrorNotLoaded, msg: "guide data not loaded yet", detail: err.Error()}
 	}
 	if kind, ok := mythtv.KindOf(err); ok {
 		switch kind {
 		case mythtv.ErrNotFound:
-			return &apiError{status: http.StatusNotFound, msg: "not found", detail: err.Error()}
+			return &apiError{status: http.StatusNotFound, code: guide.ErrorNotFound, msg: "not found", detail: err.Error()}
 		case mythtv.ErrLogin:
-			return &apiError{status: http.StatusBadGateway, msg: "MythTV refused the login", detail: err.Error()}
+			return &apiError{status: http.StatusBadGateway, code: guide.ErrorBackendLogin, msg: "MythTV refused the login", detail: err.Error()}
 		case mythtv.ErrTimeout:
-			return &apiError{status: http.StatusGatewayTimeout, msg: "MythTV did not respond in time", detail: err.Error()}
+			return &apiError{status: http.StatusGatewayTimeout, code: guide.ErrorTimeout, msg: "MythTV did not respond in time", detail: err.Error()}
 		case mythtv.ErrUnreachable:
-			return &apiError{status: http.StatusBadGateway, msg: "MythTV is unreachable", hidden: err.Error()}
+			return &apiError{status: http.StatusBadGateway, code: guide.ErrorUnreachable, msg: "MythTV is unreachable", hidden: err.Error()}
 		default:
-			return &apiError{status: http.StatusBadGateway, msg: "MythTV returned an error", detail: err.Error()}
+			return &apiError{status: http.StatusBadGateway, code: guide.ErrorBackend, msg: "MythTV returned an error", detail: err.Error()}
 		}
 	}
-	return &apiError{status: http.StatusInternalServerError, msg: "internal error", hidden: err.Error()}
+	return &apiError{status: http.StatusInternalServerError, code: guide.ErrorInternal, msg: "internal error", hidden: err.Error()}
 }
 
 // handle turns a function returning (T, error) into a handler that writes
@@ -282,13 +284,13 @@ func writeError(w http.ResponseWriter, e *apiError) {
 	if e.status >= 500 {
 		slog.Warn("request failed", "status", e.status, "error", e.msg, "detail", e.detail+e.hidden)
 	}
-	writeJSON(w, e.status, guide.ErrorReply{Error: e.msg, Detail: e.detail})
+	writeJSON(w, e.status, guide.ErrorReply{Code: e.code, Error: e.msg, Detail: e.detail})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	data, err := json.Marshal(v)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"internal error","detail":%q}`, err.Error()), http.StatusInternalServerError)
+		http.Error(w, fmt.Sprintf(`{"code":"internal","error":"internal error","detail":%q}`, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

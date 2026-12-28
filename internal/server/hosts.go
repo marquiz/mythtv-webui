@@ -5,6 +5,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/marquiz/mythtv-webui/internal/guide"
 )
 
 // checkHost refuses requests for a hostname that is not the guide's. Without
@@ -15,7 +17,7 @@ func checkHost(allowed []string, next http.Handler) http.Handler {
 		host := &url.URL{Host: r.Host}
 		name := host.Hostname()
 		if !isAllowedHost(name, allowed) {
-			writeError(w, &apiError{status: http.StatusForbidden, msg: "unknown hostname",
+			writeError(w, &apiError{status: http.StatusForbidden, code: guide.ErrorUnknownHost, msg: "unknown hostname",
 				detail: "to use the guide with this name, add it to ALLOWED_HOSTS: " + name})
 			return
 		}

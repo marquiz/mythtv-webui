@@ -12,6 +12,7 @@
   import Settings from './components/Settings.svelte'
   import Upcoming from './components/Upcoming.svelte'
   import { getCustomRuleOptions, getRuleOptions } from './lib/api'
+  import { i18n } from './lib/i18n/index.svelte'
   import { isIdList, load, save } from './lib/saved'
   import type { SearchFilter } from './lib/search'
   import { store } from './lib/store.svelte'
@@ -66,8 +67,8 @@
     const end = store.data.dataEndMs
     const t = selected.getTime()
     const at = (ms: number) => `${formatDay(new Date(ms))} ${formatTime(new Date(ms))}`
-    if (end > 0 && t >= end) return `No guide data after ${at(end)}`
-    if (t < origin) return `No guide data before ${at(origin)}`
+    if (end > 0 && t >= end) return i18n.t.app.noDataAfter(at(end))
+    if (t < origin) return i18n.t.app.noDataBefore(at(origin))
     return ''
   })
 
@@ -91,6 +92,11 @@
       clearInterval(tick)
       refresher.stop()
     }
+  })
+
+  $effect(() => {
+    document.documentElement.lang = i18n.language
+    document.title = i18n.t.app.title
   })
 
   // Load the day in view when it changes, and any missing days for a search.
@@ -214,20 +220,20 @@
   {#if freshness.stale && !store.loadError}
     <div class="stale" role="status">
       <span>{freshness.label}</span>
-      <button onclick={() => refresher.run()}>Retry</button>
+      <button onclick={() => refresher.run()}>{i18n.t.common.retry}</button>
     </div>
   {/if}
 
   {#if store.notice}
     <div class="notice" role={store.notice.retry ? 'alert' : 'status'} data-testid="notice">
-      <span>{store.notice.text}</span>
+      <span>{store.notice.text()}</span>
       {#if store.notice.retry}
-        <button onclick={retryChange}>Retry</button>
+        <button onclick={retryChange}>{i18n.t.common.retry}</button>
       {/if}
       {#if store.notice.undo}
-        <button onclick={undoChange}>Undo</button>
+        <button onclick={undoChange}>{i18n.t.common.undo}</button>
       {/if}
-      <button onclick={() => (store.notice = null)}>Dismiss</button>
+      <button onclick={() => (store.notice = null)}>{i18n.t.common.dismiss}</button>
     </div>
   {/if}
 
@@ -235,13 +241,13 @@
     <div class="view">
     {#if store.loadError}
       <div class="error" role="alert">
-        <h2>Cannot load the guide</h2>
-        <p>{store.loadError.message}</p>
+        <h2>{i18n.t.app.cannotLoad}</h2>
+        <p>{store.loadError.text}</p>
         {#if store.loadError.detail}<p class="detail">{store.loadError.detail}</p>{/if}
-        <button class="primary" onclick={() => store.start(selected)}>Retry</button>
+        <button class="primary" onclick={() => store.start(selected)}>{i18n.t.common.retry}</button>
       </div>
     {:else if !loaded}
-      <p class="loading">Loading the guide…</p>
+      <p class="loading">{i18n.t.app.loading}</p>
     {:else if route.view === 'guide' && layout === 'list'}
       {#if edgeNotice}<p class="edge" role="status">{edgeNotice}</p>{/if}
       <PhoneList
@@ -324,7 +330,7 @@
         onBack={() => router.go({ view: 'guide' })}
       />
     {:else if route.view === 'rule'}
-      <p class="edge" role="status">Scheduling disabled</p>
+      <p class="edge" role="status">{i18n.t.common.disabled}</p>
     {:else if route.view === 'settings'}
       <Settings
         channels={store.version >= 0 ? store.data.channels : []}

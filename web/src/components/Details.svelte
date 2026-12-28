@@ -11,10 +11,10 @@
   import RecordingOptions from './RecordingOptions.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import type { Action, Channel, Details, Mode, OptionsReply, Programme, RuleType } from '../lib/api.gen'
-  import { ApiError } from '../lib/api'
-  import { genreLabels } from '../lib/genre'
-  import { describeSeries, type OptionValues } from '../lib/options'
-  import { formatDay, formatDuration, formatTime, formatWeekday, minutesBetween } from '../lib/time'
+  import { type ApiError, toApiError } from '../lib/api'
+  import { i18n } from '../lib/i18n/index.svelte'
+  import type { OptionValues } from '../lib/options'
+  import { formatDay, formatDuration, formatTime, minutesBetween } from '../lib/time'
   import type { Change } from '../lib/store.svelte'
   import type { ProgrammeRef } from '../lib/url'
 
@@ -55,19 +55,6 @@
     onChannelDay: (p: ProgrammeRef) => void
   } = $props()
 
-  const ruleNames: Record<RuleType, string> = {
-    '': '',
-    single: 'Single Record',
-    daily: 'Record Daily',
-    all: 'Record All',
-    weekly: 'Record Weekly',
-    one: 'Record One',
-    override: 'Override',
-    dontRecord: "Don't Record",
-    template: 'Template',
-    other: 'Other rule',
-  }
-
   let details = $state<Details | null>(null)
   let error = $state<ApiError | null>(null)
   let closeButton: HTMLButtonElement | undefined = $state()
@@ -80,7 +67,7 @@
       const d = await load(ref.channelId, ref.start)
       if (ref === programme) details = d
     } catch (e) {
-      if (ref === programme) error = e instanceof ApiError ? e : new ApiError(0, String(e))
+      if (ref === programme) error = toApiError(e)
     }
   }
 
@@ -99,11 +86,12 @@
   /** Asking for confirmation before removing a series rule. */
   let confirming = $state(false)
 
-  const removeLabels: Partial<Record<RuleType, string>> = {
-    single: 'Cancel recording',
-    all: 'Stop recording series',
-    one: 'Stop recording series',
-    dontRecord: 'Record this showing again',
+  function removeLabel(type: RuleType): string {
+    const t = i18n.t.details
+    if (type === 'single') return t.cancelRecording
+    if (type === 'all' || type === 'one') return t.stopSeries
+    if (type === 'dontRecord') return t.undoSkip
+    return t.removeRule
   }
 
   const actions = $derived<Action[]>(mode?.writesEnabled ? (details?.actions ?? []) : [])
@@ -142,12 +130,6 @@
     onChange({ kind: 'removeRule', ruleId: details.ruleId })
   }
 
-  function upcomingText(n: number): string {
-    if (n === 0) return 'It has no upcoming recordings.'
-    if (n === 1) return '1 upcoming recording will be cancelled.'
-    return `${n} upcoming recordings will be cancelled.`
-  }
-
   onMount(() => closeButton?.focus())
 
   // Swipe the sheet down to dismiss it.
@@ -173,7 +155,7 @@
 
   const start = $derived(new Date(programme.start))
   const end = $derived(shown ? new Date(shown.end) : null)
-  const channelName = $derived(channel?.name ?? `Channel ${programme.channelId}`)
+  const channelName = $derived(channel?.name ?? i18n.t.common.channel(programme.channelId))
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
@@ -210,7 +192,7 @@
       {shown?.title ?? ''}
       {#if shown?.rating}<span class="rating">({shown.rating})</span>{/if}
     </h2>
-    <button class="close" bind:this={closeButton} onclick={onClose} aria-label="Close">
+    <button class="close" bind:this={closeButton} onclick={onClose} aria-label={i18n.t.common.close}>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
         <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
@@ -226,7 +208,7 @@
     <p class="facts">
       {#if end}<span>{formatDuration(minutesBetween(start, end))}</span>{/if}
       {#if shown?.genre}
-        <span class="genre" data-genre={shown.genre}>{genreLabels[shown.genre]}</span>
+        <span class="genre" data-genre={shown.genre}>{i18n.t.genres[shown.genre]}</span>
       {:else if details?.category}
         <span>{details.category}</span>
       {/if}
@@ -236,13 +218,13 @@
           {#if details.episode}E{details.episode}{#if details.totalEpisodes}/{details.totalEpisodes}{/if}{/if}
         </span>
       {/if}
-      {#if details?.repeat}<span>Repeat</span>{/if}
+      {#if details?.repeat}<span>{i18n.t.details.repeat}</span>{/if}
     </p>
 
     {#if shown && shown.status !== 'none'}
       <p class="status">
         <StatusIcon status={shown.status} showLabel />
-        {#if details?.ruleType}<span class="rule">({ruleNames[details.ruleType]})</span>{/if}
+        {#if details?.ruleType}<span class="rule">({i18n.t.rules[details.ruleType]})</span>{/if}
       </p>
     {:else if details?.statusName}
       <p class="status muted">{details.statusName}</p>
@@ -250,27 +232,27 @@
 
     {#if error}
       <p class="error" role="alert">
-        Could not load the details: {error.message}
-        <button onclick={() => fetchDetails(programme)}>Retry</button>
+        {i18n.t.details.failed(error.text)}
+        <button onclick={() => fetchDetails(programme)}>{i18n.t.common.retry}</button>
       </p>
     {:else if !details}
-      <p class="muted">Loading…</p>
+      <p class="muted">{i18n.t.common.loading}</p>
     {:else if details.description}
       <p class="description">{details.description}</p>
     {/if}
 
     <div class="actions">
       {#if !mode?.writesEnabled}
-        <p class="disabled" data-testid="scheduling-disabled">Scheduling disabled</p>
+        <p class="disabled" data-testid="scheduling-disabled">{i18n.t.common.disabled}</p>
       {/if}
       {#if confirming && details}
         <div class="confirm" role="alertdialog" aria-labelledby="confirm-text" data-testid="confirm">
           <p id="confirm-text">
-            Stop recording every showing of “{details.ruleTitle}”? {upcomingText(details.ruleUpcoming ?? 0)}
+            {i18n.t.details.confirmStop(details.ruleTitle ?? '', details.ruleUpcoming ?? 0)}
           </p>
-          {#if details.ruleExpression}<p class="expression">It matches <code>{details.ruleExpression}</code></p>{/if}
-          <button class="primary" onclick={removeRule}>Stop recording series</button>
-          <button onclick={() => (confirming = false)}>Keep</button>
+          {#if details.ruleExpression}<p class="expression">{i18n.t.details.expression} <code>{details.ruleExpression}</code></p>{/if}
+          <button class="primary" onclick={removeRule}>{i18n.t.details.stopSeries}</button>
+          <button onclick={() => (confirming = false)}>{i18n.t.details.keep}</button>
         </div>
       {:else}
         {#if mode && details && actions.includes('recordShowing')}
@@ -279,7 +261,7 @@
               layout={mode.options}
               programme={{
                 channel: channelName,
-                weekday: formatWeekday(start),
+                weekday: start.getDay(),
                 time: formatTime(start),
                 hasDescription: !!details.description,
               }}
@@ -289,13 +271,19 @@
             >
               {#snippet buttons(values)}
                 <button class="primary" disabled={changing !== null} onclick={() => record('recordShowing')}>
-                  {@render label('recordShowing', 'Record this showing')}
+                  {@render label('recordShowing', i18n.t.details.recordShowing)}
                 </button>
                 <button disabled={changing !== null} onclick={() => record('recordSeries')}>
-                  {@render label('recordSeries', 'Record series')}
+                  {@render label('recordSeries', i18n.t.details.recordSeries)}
                 </button>
                 <p class="note">
-                  {describeSeries(fullTitle, values, channelName, formatWeekday(start), formatTime(start))}
+                  {i18n.t.details.seriesMatch({
+                    title: fullTitle,
+                    values,
+                    channel: channelName,
+                    weekday: start.getDay(),
+                    time: formatTime(start),
+                  })}
                 </p>
               {/snippet}
             </RecordingOptions>
@@ -303,22 +291,22 @@
         {/if}
         {#if actions.includes('skip')}
           <button disabled={changing !== null} onclick={skip}>
-            {@render label('skip', "Don't record this showing")}
+            {@render label('skip', i18n.t.details.skip)}
           </button>
         {/if}
         {#if actions.includes('removeRule') && details?.ruleType}
           <button disabled={changing !== null} onclick={removeRule}>
-            {@render label('removeRule', removeLabels[details.ruleType] ?? 'Remove rule')}
+            {@render label('removeRule', removeLabel(details.ruleType))}
           </button>
         {/if}
       {/if}
       {#if nativeRuleUrl}
-        <a class="button" href={nativeRuleUrl} target="_blank" rel="noopener">Open the rule in MythTV</a>
+        <a class="button" href={nativeRuleUrl} target="_blank" rel="noopener">{i18n.t.details.openInMythTV}</a>
       {/if}
       {#if onShowInGuide}
-        <button onclick={() => onShowInGuide(programme)}>Show in guide</button>
+        <button onclick={() => onShowInGuide(programme)}>{i18n.t.details.showInGuide}</button>
       {/if}
-      <button onclick={() => onChannelDay(programme)}>Show channel's day</button>
+      <button onclick={() => onChannelDay(programme)}>{i18n.t.details.showChannelDay}</button>
     </div>
   </div>
 </div>

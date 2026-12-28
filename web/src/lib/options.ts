@@ -44,14 +44,3 @@ export function withCurrent(values: number[], current: number | undefined): numb
   if (current === undefined || values.includes(current)) return values
   return [...values, current].sort((a, b) => a - b)
 }
-
-/** What "Record series" matches with these options. */
-export function describeSeries(title: string, values: OptionValues, channel: string, weekday: string, time: string): string {
-  let text = values.oneShowing ? 'one showing' : 'every showing'
-  if (values.thisEpisode) text += ' of this episode'
-  text += ` of “${title}”`
-  text += values.thisChannel ? ` on ${channel}` : ' on any channel'
-  if (values.thisWeekday) text += `, on ${weekday}s at ${time}`
-  else if (values.thisTime) text += `, at ${time}`
-  return `Matches by title: ${text}.`
-}

@@ -159,7 +159,7 @@ func (a *Auth) requireUser(next http.Handler) http.Handler {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusUnauthorized)
-			json.NewEncoder(w).Encode(guide.ErrorReply{Error: "login required"})
+			json.NewEncoder(w).Encode(guide.ErrorReply{Code: guide.ErrorLoginRequired, Error: "login required"})
 			return
 		}
 		user := User{

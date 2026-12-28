@@ -2,25 +2,35 @@ package guide
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
 
 	"github.com/marquiz/mythtv-webui/internal/mythtv"
 )
 
-// ErrNotAllowed is returned for a write that does not fit the programme's or
-// the rule's current state.
-var ErrNotAllowed = errors.New("not allowed")
+// NotAllowed is returned for a write that does not fit the programme's or the
+// rule's current state.
+type NotAllowed struct {
+	Code   ErrorCode
+	Reason string
+	// Detail adds to the reason, if set.
+	Detail string
+}
 
-// notAllowed is an ErrNotAllowed with a reason for the user.
-type notAllowed string
+func (e *NotAllowed) Error() string {
+	if e.Detail == "" {
+		return e.Reason
+	}
+	return e.Reason + ": " + e.Detail
+}
 
-func (e notAllowed) Error() string        { return string(e) }
-func (e notAllowed) Is(target error) bool { return target == ErrNotAllowed }
-
-// errHasRule is returned when a new rule would be the programme's second.
-const errHasRule = notAllowed("the programme already has a recording rule")
+var (
+	// errHasRule is returned when a new rule would be the programme's second.
+	errHasRule      = &NotAllowed{Code: ErrorHasRule, Reason: "the programme already has a recording rule"}
+	errEnded        = &NotAllowed{Code: ErrorProgrammeEnded, Reason: "the programme has ended"}
+	errNotRecurring = &NotAllowed{Code: ErrorNotRecurring, Reason: "the programme is not scheduled by a recurring rule"}
+	errNotRemovable = &NotAllowed{Code: ErrorNotRemovable, Reason: "this type of rule can only be changed in MythTV"}
+)
 
 // refreshAttempts is how many times the schedule is reloaded after a write.
 const refreshAttempts = 3
@@ -96,7 +106,7 @@ func (s *Scheduler) Record(ctx context.Context, channelID int, start time.Time, 
 		return WriteReply{}, err
 	}
 	if s.snap.hasEnded(channelID, start) {
-		return WriteReply{}, notAllowed("the programme has ended")
+		return WriteReply{}, errEnded
 	}
 	rule, err := s.writer.ProgramRule(ctx, channelID, start)
 	if err != nil {
@@ -122,7 +132,7 @@ func (s *Scheduler) Skip(ctx context.Context, channelID int, start time.Time) (W
 	defer s.mu.Unlock()
 
 	if s.snap.hasEnded(channelID, start) {
-		return WriteReply{}, notAllowed("the programme has ended")
+		return WriteReply{}, errEnded
 	}
 	// Without a recurring rule MythTV would create a broken override.
 	rule, err := s.writer.ProgramRule(ctx, channelID, start)
@@ -130,7 +140,7 @@ func (s *Scheduler) Skip(ctx context.Context, channelID int, start time.Time) (W
 		return WriteReply{}, err
 	}
 	if rule.ID == 0 || !isRecurring(rule.Type) {
-		return WriteReply{}, notAllowed("the programme is not scheduled by a recurring rule")
+		return WriteReply{}, errNotRecurring
 	}
 	if err := s.writer.AddDontRecord(ctx, channelID, start); err != nil {
 		return WriteReply{}, err
@@ -152,7 +162,7 @@ func (s *Scheduler) RemoveRule(ctx context.Context, id int) (WriteReply, error) 
 		return WriteReply{}, err
 	}
 	if !isRemovable(rule) {
-		return WriteReply{}, notAllowed("this type of rule can only be changed in MythTV")
+		return WriteReply{}, errNotRemovable
 	}
 	logRemoval(rule)
 	if err := s.writer.RemoveRule(ctx, id); err != nil {
