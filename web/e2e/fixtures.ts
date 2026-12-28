@@ -4,11 +4,25 @@ import { NOW } from './clock'
 
 export { expect }
 
-/** Every test starts with the browser clock at NOW. */
+/** Collects what the browser reports as blocked by the content policy. */
+export function policyViolations(page: Page): string[] {
+  const found: string[] = []
+  page.on('console', (msg) => {
+    if (msg.text().includes('Content Security Policy')) found.push(msg.text())
+  })
+  return found
+}
+
+/**
+ * Every test starts with the browser clock at NOW, and fails if the content
+ * policy blocks something.
+ */
 export const test = base.extend({
   page: async ({ page }, use) => {
+    const violations = policyViolations(page)
     await page.clock.install({ time: new Date(NOW) })
     await use(page)
+    expect(violations).toEqual([])
   },
 })
 

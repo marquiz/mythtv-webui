@@ -90,13 +90,14 @@ func (s *Server) Handle(pattern string, h http.Handler) {
 	s.mux.Handle(pattern, h)
 }
 
-// Handler returns the root handler with gzip and request logging.
+// Handler returns the root handler with security headers, gzip and request
+// logging.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.mux
 	if s.cfg.Login != nil {
 		h = s.cfg.Login(h)
 	}
-	return logRequests(gzipResponses(h))
+	return logRequests(secureHeaders(gzipResponses(h)))
 }
 
 // route registers h for method and path, and a JSON 405 for other methods.

@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -294,5 +296,68 @@ func TestLoginRequired(t *testing.T) {
 	}
 	if len(requests) > 0 {
 		t.Errorf("unexpected request to %s", <-requests)
+	}
+}
+
+// The login's error page gets the security headers too.
+func TestLoginPageHeaders(t *testing.T) {
+	cfg := config{mode: "live", backendURL: "http://mythtv.example", refreshInterval: time.Hour, backendTimeout: time.Second,
+		login: &auth.Config{IssuerURL: "https://idp.example/", ClientID: "guide", ClientSecret: "secret",
+			RedirectURL: "https://guide.example/auth/callback"}}
+	srv, _, err := newApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/auth/callback", nil))
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "Login failed") {
+		t.Fatalf("got %d %s", w.Code, w.Body)
+	}
+	for _, name := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy", "Strict-Transport-Security"} {
+		if w.Header().Get(name) == "" {
+			t.Errorf("no %s", name)
+		}
+	}
+}
+
+// Slow and idle clients are disconnected.
+func TestSlowClients(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.ReadAll(r.Body); err != nil {
+			http.Error(w, "too slow", http.StatusBadRequest)
+		}
+	})
+	srv := newHTTPServer("", h)
+	if srv.ReadTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Fatalf("no timeouts: %+v", srv)
+	}
+	srv.ReadTimeout = 100 * time.Millisecond
+	srv.IdleTimeout = 100 * time.Millisecond
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(l)
+	defer srv.Close()
+
+	for name, tc := range map[string]struct{ request, status string }{
+		"slow body": {"POST / HTTP/1.1\r\nHost: guide.example\r\nContent-Length: 10\r\n\r\nabc", "400"},
+		"idle":      {"GET / HTTP/1.1\r\nHost: guide.example\r\n\r\n", "200"},
+	} {
+		conn, err := net.Dial("tcp", l.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		conn.SetDeadline(time.Now().Add(10 * time.Second))
+		io.WriteString(conn, tc.request)
+		// ReadAll returns without an error only when the server closes.
+		reply, err := io.ReadAll(conn)
+		if err != nil {
+			t.Errorf("%s: the connection was not closed: %v", name, err)
+		}
+		if !strings.HasPrefix(string(reply), "HTTP/1.1 "+tc.status) {
+			t.Errorf("%s: got %q", name, reply)
+		}
 	}
 }

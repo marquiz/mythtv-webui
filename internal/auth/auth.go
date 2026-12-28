@@ -32,16 +32,44 @@ const (
 	loginLifetime = 10 * time.Minute
 	// providerTimeout limits each call to the provider.
 	providerTimeout = 10 * time.Second
+
+	// hstsPolicy makes browsers use only HTTPS for a day after each visit. It
+	// is short as it affects every port of the hostname.
+	hstsPolicy = "max-age=86400"
 )
 
 // Keys of the session data. A session with a user is signed in; the others
 // are there only during a login.
 const (
 	userKey     = "user"
+	usernameKey = "username"
 	stateKey    = "state"
 	nonceKey    = "nonce"
 	verifierKey = "verifier"
 )
+
+// User is a signed-in user.
+type User struct {
+	// Name is for reading only: it may change, or not be unique.
+	Name string
+	// Subject identifies the user at the provider.
+	Subject string
+}
+
+// contextKey is the key of the User in a request's context.
+type contextKey struct{}
+
+// WithUser returns a context for a request from the signed-in user.
+func WithUser(ctx context.Context, user User) context.Context {
+	return context.WithValue(ctx, contextKey{}, user)
+}
+
+// UserFrom returns the user set with WithUser. There is none when no login is
+// configured.
+func UserFrom(ctx context.Context) (User, bool) {
+	user, ok := ctx.Value(contextKey{}).(User)
+	return user, ok
+}
 
 // Config is the client registered at the provider.
 type Config struct {
@@ -56,6 +84,8 @@ type Config struct {
 type Auth struct {
 	cfg      Config
 	sessions *scs.SessionManager
+	// https tells that the guide is served over HTTPS.
+	https bool
 	// client makes the calls to the provider.
 	client *http.Client
 }
@@ -69,13 +99,19 @@ func New(cfg Config) (*Auth, error) {
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != callbackPath {
 		return nil, fmt.Errorf("invalid redirect URL %q: it must be like https://guide.example%s", cfg.RedirectURL, callbackPath)
 	}
+	https := u.Scheme == "https"
 	sessions := scs.New()
 	sessions.Lifetime = sessionLifetime
 	sessions.Cookie.Name = "mythtv_guide_session"
 	sessions.Cookie.HttpOnly = true
 	sessions.Cookie.SameSite = http.SameSiteLaxMode
-	sessions.Cookie.Secure = u.Scheme == "https"
-	return &Auth{cfg: cfg, sessions: sessions, client: &http.Client{Timeout: providerTimeout}}, nil
+	sessions.Cookie.Secure = https
+	if https {
+		// With this prefix, browsers refuse a cookie set by another site of
+		// the same domain.
+		sessions.Cookie.Name = "__Host-" + sessions.Cookie.Name
+	}
+	return &Auth{cfg: cfg, sessions: sessions, https: https, client: &http.Client{Timeout: providerTimeout}}, nil
 }
 
 // Handler adds the login to next, and requires it for everything under
@@ -89,7 +125,12 @@ func (a *Auth) Handler(next http.Handler) http.Handler {
 	mux.Handle("/auth/", a.sessions.LoadAndSave(login))
 	mux.Handle("/api/", a.sessions.LoadAndSave(a.requireUser(next)))
 	mux.Handle("/", next)
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.https {
+			w.Header().Set("Strict-Transport-Security", hstsPolicy)
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func (a *Auth) requireUser(next http.Handler) http.Handler {
@@ -101,7 +142,11 @@ func (a *Auth) requireUser(next http.Handler) http.Handler {
 			json.NewEncoder(w).Encode(guide.ErrorReply{Error: "login required"})
 			return
 		}
-		next.ServeHTTP(w, r)
+		user := User{
+			Name:    a.sessions.GetString(r.Context(), usernameKey),
+			Subject: a.sessions.GetString(r.Context(), userKey),
+		}
+		next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), user)))
 	})
 }
 
@@ -178,13 +223,18 @@ func (a *Auth) callback(w http.ResponseWriter, r *http.Request) {
 		loginFailed(w, http.StatusBadGateway, err)
 		return
 	}
+	username := claims.Username
+	if username == "" {
+		username = token.Subject
+	}
 	// The new token gets the full lifetime.
 	if err := a.sessions.RenewToken(ctx); err != nil {
 		loginFailed(w, http.StatusInternalServerError, err)
 		return
 	}
 	a.sessions.Put(ctx, userKey, token.Subject)
-	slog.Info("signed in", "user", claims.Username, "sub", token.Subject)
+	a.sessions.Put(ctx, usernameKey, username)
+	slog.Info("signed in", "user", username, "sub", token.Subject)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 

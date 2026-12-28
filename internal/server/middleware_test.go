@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestLogRequests(t *testing.T) {
@@ -31,6 +32,26 @@ func TestLogRequests(t *testing.T) {
 
 		if !strings.Contains(log.String(), `"level":"`+tt.level+`"`) {
 			t.Errorf("%s with %d: want level %s, got %s", tt.path, tt.status, tt.level, log.String())
+		}
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	srv := New(Config{})
+	srv.Handle("/", SPAHandler(fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}))
+	for _, path := range []string{"/", "/missing.js", "/healthz", "/api/mode", "/api/unknown"} {
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		for name, want := range map[string]string{
+			"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; " +
+				"object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+			"X-Content-Type-Options":    "nosniff",
+			"Referrer-Policy":           "same-origin",
+			"Strict-Transport-Security": "",
+		} {
+			if got := w.Header().Get(name); got != want {
+				t.Errorf("%s: %s is %q", path, name, got)
+			}
 		}
 	}
 }

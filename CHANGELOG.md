@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.0
+
+- Safer on the internet: security headers with a content policy, HSTS when the
+  login is over HTTPS, and limits for slow and idle connections.
+- With a login, the log tells which user made or removed a recording rule.
+- The session cookie has a new name over HTTPS, `__Host-mythtv_guide_session`.
+  Everyone has to log in again after the upgrade.
+- Fix a brief error that could show while the page changes to the login.
+
 ## v0.4.0
 
 - Optional login with an OpenID Connect provider: `OIDC_ISSUER_URL`,

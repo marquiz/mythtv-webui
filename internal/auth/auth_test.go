@@ -141,7 +141,10 @@ func newApp(t *testing.T, issuer, redirectURL string) (*Auth, *browser) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, _ := UserFrom(r.Context())
+		fmt.Fprintf(w, "user:%s sub:%s", user.Name, user.Subject)
+	})
 	return a, &browser{app: a.Handler(next)}
 }
 
@@ -282,10 +285,41 @@ func TestCookie(t *testing.T) {
 	p := newProvider(t)
 	for redirect, secure := range map[string]bool{redirectURL: false, "https://guide.example/auth/callback": true} {
 		_, b := newApp(t, p.URL, redirect)
-		b.startLogin(t, p)
+		callback := b.startLogin(t, p)
 		c := b.cookie
-		if !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Secure != secure || c.Domain != "" {
+		name := "mythtv_guide_session"
+		if secure {
+			name = "__Host-mythtv_guide_session"
+		}
+		if c.Name != name || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Secure != secure ||
+			c.Path != "/" || c.Domain != "" {
 			t.Errorf("%s: unexpected cookie %+v", redirect, c)
+		}
+		b.get(callback)
+		b.wantAPI(t, http.StatusOK)
+	}
+}
+
+func TestStrictTransportSecurity(t *testing.T) {
+	p := newProvider(t)
+	for redirect, want := range map[string]string{redirectURL: "", "https://guide.example/auth/callback": "max-age=86400"} {
+		_, b := newApp(t, p.URL, redirect)
+		for _, path := range []string{"/", "/api/mode", "/auth/login", "/auth/callback"} {
+			if got := b.get(path).Header().Get("Strict-Transport-Security"); got != want {
+				t.Errorf("%s: %s: got %q, want %q", redirect, path, got, want)
+			}
+		}
+	}
+}
+
+func TestUser(t *testing.T) {
+	p := newProvider(t)
+	for claim, want := range map[string]string{"alice": "user:alice sub:user-1", "": "user:user-1 sub:user-1"} {
+		p.claims = map[string]any{"preferred_username": claim}
+		_, b := newApp(t, p.URL, redirectURL)
+		b.get(b.startLogin(t, p))
+		if got := b.get("/api/guide").Body.String(); got != want {
+			t.Errorf("claim %q: got %q, want %q", claim, got, want)
 		}
 	}
 }

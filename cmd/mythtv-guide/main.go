@@ -150,6 +150,18 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 	return srv, snap, nil
 }
 
+// newHTTPServer returns a server that closes slow and idle connections. It has
+// no WriteTimeout, as a write waits for MythTV.
+func newHTTPServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+}
+
 func serve(ctx context.Context, cfg config) error {
 	srv, snap, err := newApp(cfg)
 	if err != nil {
@@ -157,11 +169,7 @@ func serve(ctx context.Context, cfg config) error {
 	}
 	go snap.Run(ctx)
 
-	httpSrv := &http.Server{
-		Addr:              cfg.listenAddr,
-		Handler:           srv.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpSrv := newHTTPServer(cfg.listenAddr, srv.Handler())
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.listenAddr, "mode", cfg.mode, "backend", cfg.backendURL,

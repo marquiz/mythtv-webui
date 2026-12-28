@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/marquiz/mythtv-webui/internal/auth"
 	"github.com/marquiz/mythtv-webui/internal/guide"
 	"github.com/marquiz/mythtv-webui/internal/mythtv"
 )
@@ -193,11 +196,12 @@ func (b *ruleBackend) addPowerSearch(w http.ResponseWriter, params map[string]an
 // Record One, the latter a power search, and rule 25 is a keyword search.
 func writeServer(t *testing.T) (*ruleBackend, string) {
 	t.Helper()
-	return writeServerWith(t, false)
+	return writeServerWith(t, false, nil)
 }
 
-// writeServerWith is writeServer with or without own expressions allowed.
-func writeServerWith(t *testing.T, allowExpressions bool) (*ruleBackend, string) {
+// writeServerWith is writeServer with or without own expressions allowed, and
+// with a login if it is not nil.
+func writeServerWith(t *testing.T, allowExpressions bool, login func(http.Handler) http.Handler) (*ruleBackend, string) {
 	t.Helper()
 	backend := &ruleBackend{mythBackend: testBackend(), rules: map[int]map[string]any{
 		12: {"Id": 12, "Title": "Evening News", "Type": "Single Record", "SearchType": "None"},
@@ -232,7 +236,7 @@ func writeServerWith(t *testing.T, allowExpressions bool) (*ruleBackend, string)
 		t.Fatal(err)
 	}
 	snap := testSnapshot(t, mt.URL, time.Second, true)
-	srv := New(Config{Mode: "live", Data: snap,
+	srv := New(Config{Mode: "live", Data: snap, Login: login,
 		Scheduler: guide.NewScheduler(mythtv.NewWriteClient(client), snap, time.Millisecond, allowExpressions)})
 	app := httptest.NewServer(srv.Handler())
 	t.Cleanup(app.Close)
@@ -430,6 +434,56 @@ func TestWriteFailures(t *testing.T) {
 	}
 }
 
+// The user is in the log of every write, and left out without a login.
+func TestWritesAreLoggedWithUser(t *testing.T) {
+	signedIn := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), auth.User{Name: "alice", Subject: "user-1"})))
+		})
+	}
+	for user, login := range map[string]func(http.Handler) http.Handler{"alice": signedIn, "": nil} {
+		_, url := writeServerWith(t, false, login)
+		log := logWrites(t, url)
+		for _, msg := range []string{"write done", "write failed", "write refused"} {
+			entry := log[msg]
+			if entry == nil || entry["action"] != "add rule" {
+				t.Errorf("unexpected %q: %v", msg, entry)
+			}
+			got, found := entry["user"]
+			sub, subFound := entry["sub"]
+			if user == "" && (found || subFound) {
+				t.Errorf("%q has a user without a login: %v, %v", msg, got, sub)
+			}
+			if user != "" && (got != user || sub != "user-1") {
+				t.Errorf("%q has user %v, sub %v, want %s, user-1", msg, got, sub, user)
+			}
+		}
+	}
+}
+
+// logWrites makes a write that works, one that fails and one that is refused,
+// and returns the log entries by message.
+func logWrites(t *testing.T, url string) map[string]map[string]any {
+	t.Helper()
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
+	send(t, "POST", url+"/api/rules", movie, nil)
+	send(t, "POST", url+"/api/rules", "nonsense", nil)
+	send(t, "POST", url+"/api/rules", movie, http.Header{"Sec-Fetch-Site": {"cross-site"}})
+	slog.SetDefault(old)
+
+	entries := map[string]map[string]any{}
+	for line := range strings.Lines(log.String()) {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		entries[entry["msg"].(string)] = entry
+	}
+	return entries
+}
+
 func TestRecordWithOptions(t *testing.T) {
 	backend, url := writeServer(t)
 	body := `{"channelId": 1001, "start": "2026-12-25T16:30:00Z", "type": "all", "options": {
@@ -555,7 +609,7 @@ func TestCustomRuleWithoutMatches(t *testing.T) {
 }
 
 func TestInvalidCustomRules(t *testing.T) {
-	backend, url := writeServerWith(t, true)
+	backend, url := writeServerWith(t, true, nil)
 	for body, contains := range map[string]string{
 		`{"match": {"kind": "startsWith", "text": "ab"}, "type": "all"}`:                                  "3 to 100",
 		`{"match": {"kind": "startsWith", "text": "a;bc"}, "type": "all"}`:                                "must not contain",
@@ -584,7 +638,7 @@ func TestOwnExpressions(t *testing.T) {
 		t.Errorf("unexpected writes %+v", posts)
 	}
 
-	backend, url = writeServerWith(t, true)
+	backend, url = writeServerWith(t, true, nil)
 	mode := decode[guide.Mode](t, do(t, "GET", url+"/api/mode"))
 	if !slices.Contains(mode.Actions, guide.ActionExpression) {
 		t.Errorf("unexpected actions %v", mode.Actions)

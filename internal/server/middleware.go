@@ -47,6 +47,21 @@ func logRequests(next http.Handler) http.Handler {
 	})
 }
 
+// contentPolicy lets the browser load everything only from the guide itself.
+// The login's error page has inline styles.
+const contentPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+// secureHeaders adds the security headers to every response.
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", contentPolicy)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // gzipWriter compresses the body written through it. Responses without a
 // body (204, 304) are passed through.
 type gzipWriter struct {

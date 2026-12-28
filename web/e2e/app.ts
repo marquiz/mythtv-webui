@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer, type AddressInfo } from 'node:net'
 import { test as base, expect, type Page } from '@playwright/test'
+import { policyViolations } from './fixtures'
 import { MockMythTV } from './mock-mythtv'
 
 async function freePort(): Promise<number> {
@@ -18,6 +19,11 @@ async function freePort(): Promise<number> {
 export { expect }
 
 export const test = base.extend<{ settings: Record<string, string>; mock: MockMythTV; app: string }>({
+  page: async ({ page }, use) => {
+    const violations = policyViolations(page)
+    await use(page)
+    expect(violations).toEqual([])
+  },
   /** More environment variables for the server. */
   settings: [{}, { option: true }],
   mock: async ({}, use) => {

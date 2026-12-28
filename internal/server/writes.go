@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/marquiz/mythtv-webui/internal/auth"
 	"github.com/marquiz/mythtv-webui/internal/guide"
 )
 
@@ -19,10 +20,18 @@ const maxBody = 4096
 type writeFunc func(ctx context.Context, r *http.Request) (guide.WriteReply, []any, error)
 
 // write returns the handler of a write request, which is refused if writes
-// are disabled or if it comes from another site. Every write is logged.
+// are disabled or if it comes from another site. Every write is logged, with
+// the user if there is a login.
 func (s *Server) write(action string, f writeFunc) http.HandlerFunc {
+	logger := func(r *http.Request) *slog.Logger {
+		log := slog.With("action", action)
+		if user, ok := auth.UserFrom(r.Context()); ok {
+			log = log.With("user", user.Name, "sub", user.Subject)
+		}
+		return log
+	}
 	refuse := func(w http.ResponseWriter, r *http.Request, reason string) {
-		slog.Info("write refused", "action", action, "reason", reason,
+		logger(r).Info("write refused", "reason", reason,
 			"method", r.Method, "path", r.URL.Path)
 		writeError(w, &apiError{status: http.StatusForbidden, msg: reason})
 	}
@@ -39,7 +48,7 @@ func (s *Server) write(action string, f writeFunc) http.HandlerFunc {
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		// Finish the write, and log its result, even if the client goes away.
 		reply, params, err := f(context.WithoutCancel(r.Context()), r)
-		log := slog.With("action", action).With(params...)
+		log := logger(r).With(params...)
 		if err != nil {
 			log.Warn("write failed", "error", err)
 			writeError(w, toAPIError(err))

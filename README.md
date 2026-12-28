@@ -68,6 +68,24 @@ Everyone whom the provider lets in has the same rights.
 A login lasts 30 days. Logins are kept in memory, so a restart ends them all,
 also those of users who have since been removed from the provider.
 
+If the guide can be reached from the internet:
+
+- Limit who can sign in at the provider, and use a second factor there. A user
+  can change all recordings.
+- Leave `CUSTOM_EXPRESSIONS` off.
+- Limit what the guide can connect to, for example with a network policy. It
+  needs only DNS, MythTV and the provider.
+- From outside, check that `/api/mode` answers 401.
+
+The log tells who made or removed a recording rule: `user` is the name, and
+`sub` the provider's own ID of the user.
+
+If the redirect URI has HTTPS, the guide sends `Strict-Transport-Security`.
+Browsers then refuse plain HTTP for its hostname, on every port, until a day
+after the last visit to the guide. If something else there has only plain HTTP,
+such as MythTV's own web app (`NATIVE_UI_URL`), give the guide a hostname of its
+own.
+
 To try it with `make dev`, use the redirect URI
 `http://localhost:5173/auth/callback`.
 
