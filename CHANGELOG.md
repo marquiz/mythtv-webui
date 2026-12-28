@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0
+
+- Optional login with an OpenID Connect provider: `OIDC_ISSUER_URL`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URL` (`oidc` in the
+  chart). It is off by default. See "Login" in the README.
+- Logins last 30 days and are kept in memory, so a restart of the server asks
+  everyone to log in again.
+
 ## v0.3.1
 
 - Successful health checks are no longer logged by default.
