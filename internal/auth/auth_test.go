@@ -312,6 +312,29 @@ func TestStrictTransportSecurity(t *testing.T) {
 	}
 }
 
+// Too many logins are refused without a session or a call to the provider, and
+// those who are signed in don't notice.
+func TestLoginLimit(t *testing.T) {
+	p := newProvider(t)
+	a, b := newApp(t, p.URL, redirectURL)
+	b.get(b.startLogin(t, p))
+	a.logins = limiter{burst: 1, interval: time.Hour}
+
+	other := &browser{app: b.app}
+	other.startLogin(t, p)
+	p.Close()
+	refused := &browser{app: b.app}
+	w := refused.get("/auth/login")
+	wantFailed(t, w)
+	if w.Code != http.StatusTooManyRequests {
+		t.Errorf("got %d", w.Code)
+	}
+	if refused.cookie != nil {
+		t.Errorf("unexpected cookie %+v", refused.cookie)
+	}
+	b.wantAPI(t, http.StatusOK)
+}
+
 func TestUser(t *testing.T) {
 	p := newProvider(t)
 	for claim, want := range map[string]string{"alice": "user:alice sub:user-1", "": "user:user-1 sub:user-1"} {

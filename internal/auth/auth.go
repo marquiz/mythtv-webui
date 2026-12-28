@@ -33,6 +33,11 @@ const (
 	// providerTimeout limits each call to the provider.
 	providerTimeout = 10 * time.Second
 
+	// Limits for starting logins, of all users together. Anyone can start one,
+	// and each calls the provider and keeps a session for loginLifetime.
+	loginBurst    = 20
+	loginInterval = time.Second
+
 	// hstsPolicy makes browsers use only HTTPS for a day after each visit. It
 	// is short as it affects every port of the hostname.
 	hstsPolicy = "max-age=86400"
@@ -88,6 +93,7 @@ type Auth struct {
 	https bool
 	// client makes the calls to the provider.
 	client *http.Client
+	logins limiter
 }
 
 // New returns an Auth for cfg. It does not contact the provider.
@@ -111,7 +117,13 @@ func New(cfg Config) (*Auth, error) {
 		// the same domain.
 		sessions.Cookie.Name = "__Host-" + sessions.Cookie.Name
 	}
-	return &Auth{cfg: cfg, sessions: sessions, https: https, client: &http.Client{Timeout: providerTimeout}}, nil
+	return &Auth{
+		cfg:      cfg,
+		sessions: sessions,
+		https:    https,
+		client:   &http.Client{Timeout: providerTimeout},
+		logins:   limiter{burst: loginBurst, interval: loginInterval},
+	}, nil
 }
 
 // Handler adds the login to next, and requires it for everything under
@@ -169,6 +181,10 @@ func (a *Auth) provider(ctx context.Context) (*oidc.Provider, *oauth2.Config, er
 // login starts a new session and sends the user to the provider.
 func (a *Auth) login(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if !a.logins.allow() {
+		loginFailed(w, http.StatusTooManyRequests, errors.New("too many logins"))
+		return
+	}
 	ctx := oidc.ClientContext(r.Context(), a.client)
 	_, client, err := a.provider(ctx)
 	if err != nil {

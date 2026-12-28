@@ -4,6 +4,7 @@
 
 - Safer on the internet: security headers with a content policy, HSTS when the
   login is over HTTPS, and limits for slow and idle connections.
+- Limit how often a login can be started.
 - With a login, the log tells which user made or removed a recording rule.
 - The session cookie has a new name over HTTPS, `__Host-mythtv_guide_session`.
   Everyone has to log in again after the upgrade.

@@ -76,6 +76,9 @@ If the guide can be reached from the internet:
 - Limit what the guide can connect to, for example with a network policy. It
   needs only DNS, MythTV and the provider.
 - From outside, check that `/api/mode` answers 401.
+- The guide limits how often a login can be started, for all users together: 20
+  at once, then one per second. A flood can thus block new logins, but not those
+  who are signed in. To prevent that, limit `/auth/` by address in the proxy.
 
 The log tells who made or removed a recording rule: `user` is the name, and
 `sub` the provider's own ID of the user.
