@@ -12,6 +12,8 @@
   import Settings from './components/Settings.svelte'
   import Upcoming from './components/Upcoming.svelte'
   import { getCustomRuleOptions, getRuleOptions } from './lib/api'
+  import { isIdList, load, save } from './lib/saved'
+  import type { SearchFilter } from './lib/search'
   import { store } from './lib/store.svelte'
   import { hidden } from './lib/hidden.svelte'
   import { browserHistory, Router, type ProgrammeRef, type ViewState } from './lib/url'
@@ -165,12 +167,24 @@
     if (store.notice?.undo) store.change(store.notice.undo, selected)
   }
 
-  function openCustomRule(match: MatchKind, q: string) {
-    router.go({ view: 'rule', match, q })
+  function openCustomRule(match: MatchKind, q: string, on: number[] = []) {
+    router.go({ view: 'rule', match, q, on })
   }
 
+  /** The channels last searched, kept on this device for the next search. */
+  const SEARCH_CHANNELS = 'searchChannels'
+  let searchChannels = load(SEARCH_CHANNELS, isIdList, [])
+
   function openSearch() {
-    if (route.view !== 'search') router.go({ view: 'search', q: '' })
+    if (route.view !== 'search') router.go({ view: 'search', q: '', genres: [], on: searchChannels })
+  }
+
+  function changeSearch(change: Partial<SearchFilter>) {
+    if (change.on) {
+      searchChannels = change.on
+      save(SEARCH_CHANNELS, searchChannels)
+    }
+    router.update(change)
   }
 
   function openChannel(ch: number) {
@@ -279,21 +293,22 @@
       />
     {:else if route.view === 'search'}
       <Search
-        query={route.q}
+        filter={route}
         {channels}
         data={store.data}
         version={store.version}
         loading={daysMissing}
         now={now.getTime()}
-        onQuery={(q) => router.update({ q })}
+        onFilter={changeSearch}
         onOpen={openProgramme}
-        onCustomRule={offerCustomRule ? () => openCustomRule('contains', route.q.trim()) : undefined}
+        onCustomRule={offerCustomRule ? (on) => openCustomRule('contains', route.q.trim(), on) : undefined}
         onBack={() => router.go({ view: 'guide' })}
       />
     {:else if route.view === 'rule' && store.mode && canMakeRules}
       <CustomRule
         kind={route.match}
         text={route.q}
+        on={route.on[0]}
         mode={store.mode}
         channels={store.version >= 0 ? store.data.channels : []}
         data={store.data}

@@ -73,6 +73,30 @@ test('makes a rule from a search, on one channel', async ({ page, app, mock }) =
   expect(mock.posts[0].params.Description).toMatch(/^program\.title LIKE '%news%' ESCAPE '!' AND channel\.callsign = '.+'$/)
 })
 
+test('takes one channel from the search, and is not offered for other filters', async ({ page, app }) => {
+  await page.goto(`${app}/#/search?q=news&on=1007`)
+  const link = page.getByRole('button', { name: 'Record everything matching…' })
+  const types = page.getByRole('group', { name: 'Types' })
+  await expect(link).toBeVisible()
+  await types.getByRole('button', { name: 'Sports' }).click()
+  await expect(link).toHaveCount(0)
+  await types.getByRole('button', { name: 'Sports' }).click()
+  await expect(link).toBeVisible()
+  await page.getByRole('button', { name: 'Channels' }).click()
+  const second = page.getByRole('button', { name: '1 Aurora One', exact: true })
+  await second.click()
+  await expect(link).toHaveCount(0)
+  await second.click()
+  await link.click()
+
+  const channel = page.getByTestId('custom-rule').getByLabel('Channel')
+  await expect(channel).toHaveValue('1007')
+  await page.reload()
+  await expect(channel).toHaveValue('1007')
+  await channel.selectOption('0')
+  await expect(page).toHaveURL(/#\/rule\?m=contains&q=news$/)
+})
+
 test('needs three letters, and says when nothing matches yet', async ({ page, app, mock }) => {
   const form = await openForm(page, app)
   const save = form.getByRole('button', { name: 'Record all matches' })

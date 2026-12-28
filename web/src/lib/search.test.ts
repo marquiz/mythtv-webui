@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Channel, Programme } from './api.gen'
+import type { Channel, Genre, Programme } from './api.gen'
 import { GuideData } from './guide-data'
-import { matchTitles, searchTitles } from './search'
+import { matchTitles, searchGuide, type SearchFilter } from './search'
 
 const one: Channel = { id: 1, number: '1', name: 'One' }
 const two: Channel = { id: 2, number: '2', name: 'Two' }
@@ -23,11 +23,15 @@ function guide(programmes: Programme[]): GuideData {
   return data
 }
 
-function titles(programmes: Programme[], query: string, channels = [one, two]): string[] {
-  return searchTitles(guide(programmes), channels, query, now).map((p) => p.title)
+function search(programmes: Programme[], filter: Partial<SearchFilter>, channels = [one, two]): Programme[] {
+  return searchGuide(guide(programmes), channels, { q: '', genres: [], on: [], ...filter }, now)
 }
 
-describe('searchTitles', () => {
+function titles(programmes: Programme[], query: string, channels = [one, two]): string[] {
+  return search(programmes, { q: query }, channels).map((p) => p.title)
+}
+
+describe('searchGuide', () => {
   it('matches a part of the title in any case', () => {
     const programmes = [prog(1, 'Granite Bay', '17:00', '18:00'), prog(1, 'Late News', '18:00', '19:00')]
     expect(titles(programmes, 'BAY')).toEqual(['Granite Bay'])
@@ -43,7 +47,7 @@ describe('searchTitles', () => {
 
   it('matches the rating', () => {
     const programmes = [prog(1, 'Granite Bay', '17:00', '18:00', '12'), prog(1, 'Granite Bay', '18:00', '19:00', '7')]
-    const found = searchTitles(guide(programmes), [one], 'bay (12)', now)
+    const found = search(programmes, { q: 'bay (12)' }, [one])
     expect(found.map((p) => p.rating)).toEqual(['12'])
   })
 
@@ -71,6 +75,48 @@ describe('searchTitles', () => {
       prog(2, 'News c', '18:00', '19:00'),
     ]
     expect(titles(programmes, 'news')).toEqual(['News a', 'News b', 'News c'])
+  })
+})
+
+describe('searchGuide with filters', () => {
+  const typed = (p: Programme, genre: Genre): Programme => ({ ...p, genre })
+  const programmes = [
+    typed(prog(1, 'Granite Bay', '17:00', '18:00'), 'film'),
+    typed(prog(2, 'Bay Watchers', '17:30', '18:00'), 'factual'),
+    typed(prog(1, 'Late News', '18:00', '19:00'), 'news'),
+    prog(2, 'Bay Radio', '19:00', '20:00'),
+    typed(prog(2, 'Old Film', '15:00', '16:00'), 'film'),
+  ]
+  const found = (filter: Partial<SearchFilter>, channels = [one, two]) =>
+    search(programmes, filter, channels).map((p) => p.title)
+
+  it('lists any of the genres without a text', () => {
+    expect(found({ genres: ['film'] })).toEqual(['Granite Bay'])
+    expect(found({ genres: ['film', 'news'] })).toEqual(['Granite Bay', 'Late News'])
+  })
+
+  it('finds programmes without a genre', () => {
+    expect(found({ genres: ['none'] })).toEqual(['Bay Radio'])
+  })
+
+  it('lists any of the channels without a text', () => {
+    expect(found({ on: [2] })).toEqual(['Bay Watchers', 'Bay Radio'])
+    expect(found({ on: [1, 2] })).toHaveLength(4)
+  })
+
+  it('needs the text, a genre and a channel to match', () => {
+    expect(found({ q: 'bay', genres: ['film', 'factual'] })).toEqual(['Granite Bay', 'Bay Watchers'])
+    expect(found({ q: 'bay', on: [2] })).toEqual(['Bay Watchers', 'Bay Radio'])
+    expect(found({ q: 'bay', genres: ['film', 'factual'], on: [2] })).toEqual(['Bay Watchers'])
+  })
+
+  it('ignores a text of one letter', () => {
+    expect(found({ q: 'x', genres: ['news'] })).toEqual(['Late News'])
+    expect(found({ q: 'x' })).toEqual([])
+  })
+
+  it('leaves out channels not given', () => {
+    expect(found({ on: [1, 2] }, [one])).toEqual(['Granite Bay', 'Late News'])
   })
 })
 

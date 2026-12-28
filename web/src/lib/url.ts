@@ -2,11 +2,13 @@
 //   #/guide?t=2026-12-25T18:00&ch=1005&p=1004@2026-12-25T11:25:00Z
 // t is the selected local time, ch the channel in focus and p the open
 // programme (channel ID @ UTC start). The search view also has its text, q,
-// and the form for a custom rule has its text and the kind of match, m.
+// and its filters: genre, and on for the channels. The form for a custom rule
+// has its text, the kind of match, m, and its channel, on.
 // Layouts read and write this state, so
 // resize, rotation, reload and back/forward restore it.
 
 import type { MatchKind } from './api.gen'
+import { isGenreFilter, type GenreFilter } from './genre'
 import { localMinute, parseLocalMinute } from './time'
 
 export type View = 'guide' | 'channel' | 'upcoming' | 'search' | 'rule' | 'settings'
@@ -29,10 +31,21 @@ export interface ViewState {
   q: string
   /** How a custom rule matches. */
   match: MatchKind
+  /** The genres searched for; empty means all. */
+  genres: GenreFilter[]
+  /** The channels searched, or the one of a custom rule; empty means all. */
+  on: number[]
 }
 
 export function defaultState(): ViewState {
-  return { view: 'guide', t: null, ch: null, p: null, q: '', match: 'startsWith' }
+  return { view: 'guide', t: null, ch: null, p: null, q: '', match: 'startsWith', genres: [], on: [] }
+}
+
+function parseIds(list: string): number[] {
+  return list
+    .split(',')
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0)
 }
 
 export function parseHash(hash: string): ViewState {
@@ -47,17 +60,23 @@ export function parseHash(hash: string): ViewState {
   if (Number.isInteger(ch) && ch > 0) s.ch = ch
   const p = /^(\d+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(q.get('p') ?? '')
   if (p) s.p = { channelId: Number(p[1]), start: p[2] }
-  if (s.view === 'search' || s.view === 'rule') s.q = q.get('q') ?? ''
+  if (s.view === 'search' || s.view === 'rule') {
+    s.q = q.get('q') ?? ''
+    s.on = parseIds(q.get('on') ?? '')
+  }
+  if (s.view === 'search') s.genres = (q.get('genre') ?? '').split(',').filter(isGenreFilter)
   const match = q.get('m') as MatchKind
   if (s.view === 'rule' && matchKinds.includes(match)) s.match = match
   return s
 }
 
 export function formatHash(s: ViewState): string {
-  // Built by hand to keep ":" and "@" readable in the URL.
+  // Built by hand to keep ":", "@" and "," readable in the URL.
   const parts: string[] = []
   if (s.view === 'rule') parts.push(`m=${s.match}`)
   if ((s.view === 'search' || s.view === 'rule') && s.q) parts.push(new URLSearchParams({ q: s.q }).toString())
+  if (s.view === 'search' && s.genres.length > 0) parts.push(`genre=${s.genres.join(',')}`)
+  if ((s.view === 'search' || s.view === 'rule') && s.on.length > 0) parts.push(`on=${s.on.join(',')}`)
   if (s.t) parts.push(`t=${localMinute(s.t)}`)
   if (s.ch) parts.push(`ch=${s.ch}`)
   if (s.p) parts.push(`p=${s.p.channelId}@${s.p.start}`)

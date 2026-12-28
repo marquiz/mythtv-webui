@@ -16,6 +16,7 @@
   let {
     kind,
     text,
+    on,
     mode,
     channels,
     data,
@@ -33,6 +34,8 @@
     kind: MatchKind
     /** A part of the title. */
     text: string
+    /** The channel, if limited to one. */
+    on: number | undefined
     mode: Mode
     /** Every channel, as the rule also records from the hidden ones. */
     channels: Channel[]
@@ -45,7 +48,7 @@
     /** The change being made to the schedule, if any. */
     changing: Change | null
     loadOptions: () => Promise<OptionsReply>
-    onEdit: (change: { match?: MatchKind; q?: string }) => void
+    onEdit: (change: { match?: MatchKind; q?: string; on?: number[] }) => void
     /** Makes a change, and returns its error, if any. */
     onChange: (c: Change) => Promise<ApiError | null>
     onSaved: () => void
@@ -56,12 +59,13 @@
   /** The most programmes shown. */
   const LIMIT = 50
 
-  let channelId = $state(0)
   let name = $state('')
   let expression = $state('')
   let options = $state<OptionValues>({})
   let error = $state<ApiError | null>(null)
 
+  /** The channel, or 0 for any: a link may have one that is gone. */
+  const channelId = $derived(channels.some((c) => c.id === on) ? on : 0)
   const allowExpression = $derived(mode.actions.includes('expression'))
   const own = $derived(kind === 'expression' && allowExpression)
   /** The kind in use: a link may have one that is not allowed. */
@@ -143,7 +147,13 @@
         </label>
         <label>
           <span>Channel</span>
-          <select bind:value={channelId}>
+          <select
+            value={channelId}
+            onchange={(e) => {
+              const id = Number(e.currentTarget.value)
+              onEdit({ on: id ? [id] : [] })
+            }}
+          >
             <option value={0}>Any channel</option>
             {#each channels as ch (ch.id)}
               <option value={ch.id}>{ch.number} {ch.name}</option>

@@ -1,12 +1,22 @@
-// Finds programmes by title in the guide data that the browser holds.
+// Finds programmes by title, genre and channel in the guide data that the browser holds.
 
 import type { Channel, MatchKind } from './api.gen'
+import type { GenreFilter } from './genre'
 import type { GuideData, Prog } from './guide-data'
 
 /** Shorter searches would match nearly everything. */
 export const MIN_QUERY = 2
 /** The same for custom rules. The server has this limit too. */
 export const MIN_RULE_TEXT = 3
+
+/** What to search for. An empty list matches everything. */
+export interface SearchFilter {
+  /** A part of the title; ignored if shorter than MIN_QUERY. */
+  q: string
+  genres: GenreFilter[]
+  /** Channel IDs. */
+  on: number[]
+}
 
 /** Finnish rules, which keep ä and a apart. */
 function lower(s: string): string {
@@ -19,13 +29,17 @@ function fullTitle(p: Prog): string {
 }
 
 /**
- * Returns the programmes on the given channels that have not ended and whose
- * title contains the query, by start time.
+ * Returns the programmes on the given channels that have not ended and match
+ * the filter, by start time. Without a text or a filter there are none.
  */
-export function searchTitles(data: GuideData, channels: Channel[], query: string, now: number): Prog[] {
-  const wanted = lower(query.trim())
-  if (wanted.length < MIN_QUERY) return []
-  return find(data, channels, now, (title) => title.includes(wanted))
+export function searchGuide(data: GuideData, channels: Channel[], filter: SearchFilter, now: number): Prog[] {
+  const text = lower(filter.q.trim())
+  const wanted = text.length < MIN_QUERY ? '' : text
+  if (!wanted && filter.genres.length === 0 && filter.on.length === 0) return []
+  const searched = filter.on.length > 0 ? channels.filter((c) => filter.on.includes(c.id)) : channels
+  const found = find(data, searched, now, (title) => title.includes(wanted))
+  if (filter.genres.length === 0) return found
+  return found.filter((p) => filter.genres.includes(p.genre || 'none'))
 }
 
 /**

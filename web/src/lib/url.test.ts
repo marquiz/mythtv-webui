@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatHash, parseHash, Router, type History, type ViewState } from './url'
+import { defaultState, formatHash, parseHash, Router, type History, type ViewState } from './url'
 import { parseLocalMinute } from './time'
 
 describe('hash', () => {
@@ -15,28 +15,50 @@ describe('hash', () => {
 
   it('round-trips each view', () => {
     for (const view of ['guide', 'channel', 'upcoming', 'settings'] as const) {
-      const s: ViewState = { view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4, p: null, q: '', match: 'startsWith' }
+      const s: ViewState = { ...defaultState(), view, t: parseLocalMinute('2026-12-26T20:00'), ch: 4 }
       expect(parseHash(formatHash(s))).toEqual(s)
     }
   })
 
   it('round-trips the search text', () => {
     for (const q of ['yö & päivä', '100% a+b #1?', "it's=x"]) {
-      const s: ViewState = { view: 'search', t: null, ch: null, p: null, q, match: 'startsWith' }
+      const s: ViewState = { ...defaultState(), view: 'search', q }
       expect(parseHash(formatHash(s))).toEqual(s)
     }
   })
 
   it('round-trips a custom rule', () => {
-    const s: ViewState = { view: 'rule', t: null, ch: null, p: null, q: 'Granite & Bay', match: 'contains' }
+    const s: ViewState = { ...defaultState(), view: 'rule', q: 'Granite & Bay', match: 'contains' }
     expect(formatHash(s)).toBe('#/rule?m=contains&q=Granite+%26+Bay')
     expect(parseHash(formatHash(s))).toEqual(s)
     expect(parseHash('#/rule?m=junk').match).toBe('startsWith')
   })
 
-  it('has the search text only in the search view', () => {
-    expect(formatHash({ view: 'guide', t: null, ch: 4, p: null, q: 'bay', match: 'startsWith' })).toBe('#/guide?ch=4')
-    expect(parseHash('#/guide?q=bay').q).toBe('')
+  it('round-trips the search filters', () => {
+    const hash = '#/search?q=bay&genre=film,none&on=1002,1003'
+    const s = parseHash(hash)
+    expect(s.genres).toEqual(['film', 'none'])
+    expect(s.on).toEqual([1002, 1003])
+    expect(formatHash(s)).toBe(hash)
+  })
+
+  it('ignores unknown filters', () => {
+    const s = parseHash('#/search?genre=film,junk,&on=x,-1,1002,,1.5')
+    expect(s.genres).toEqual(['film'])
+    expect(s.on).toEqual([1002])
+    expect(formatHash(parseHash('#/search?genre=junk&on='))).toBe('#/search')
+  })
+
+  it('has the channel of a custom rule, but no genre', () => {
+    const s = parseHash('#/rule?m=contains&q=bay&genre=film&on=1002')
+    expect(s.genres).toEqual([])
+    expect(formatHash({ ...s, genres: ['film'] })).toBe('#/rule?m=contains&q=bay&on=1002')
+  })
+
+  it('has the search only in the search view', () => {
+    const s: ViewState = { ...defaultState(), ch: 4, q: 'bay', genres: ['film'], on: [1002] }
+    expect(formatHash(s)).toBe('#/guide?ch=4')
+    expect(parseHash('#/guide?q=bay&genre=film&on=1002')).toEqual(defaultState())
   })
 
   it('defaults to the guide at now', () => {

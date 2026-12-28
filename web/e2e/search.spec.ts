@@ -105,3 +105,106 @@ test('says that days are still loading, and adds matches as they arrive', async 
   release()
   await expect(status).toHaveText('1 match.')
 })
+
+test('lists the films of the week without a text', async ({ page }) => {
+  await page.setViewportSize(phone)
+  await page.goto('/')
+  await loaded(page)
+  await page.getByRole('button', { name: 'Search' }).click()
+  const view = page.getByTestId('search')
+  await expect(view.locator('.item')).toHaveCount(0)
+  const films = view.getByRole('button', { name: 'Film & drama' })
+  await films.click()
+  await expect(films).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveURL(/#\/search\?genre=film$/)
+  await expect(view.locator('.item').first()).toBeVisible()
+  await expect(view.locator('.item:not([data-genre="film"])')).toHaveCount(0)
+
+  // Changing a filter adds no history.
+  await view.getByRole('button', { name: 'No type' }).click()
+  await films.click()
+  await expect(view.locator('.item').first()).toBeVisible()
+  await expect(view.locator('.item[data-genre]:not([data-genre=""])')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByTestId('phone-list')).toBeVisible()
+})
+
+for (const viewport of [phone, desktop]) {
+  test(`filters by text, type and channel (${viewport.width} px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/#/search?q=winter%20tales%20(s)')
+    const view = page.getByTestId('search')
+    const status = view.getByRole('status')
+    await expect(status).toHaveText('1 match.')
+    await view.getByRole('button', { name: 'Film & drama' }).click()
+    await expect(status).toHaveText('1 match.')
+
+    await view.getByRole('button', { name: 'Channels' }).click()
+    const channels = view.getByRole('group', { name: 'Channels' })
+    await channels.getByRole('button', { name: '1 Aurora One', exact: true }).click()
+    await expect(status).toHaveText('No upcoming programme matches with these filters.')
+    await channels.getByRole('button', { name: '2 Aurora Two', exact: true }).click()
+    await expect(status).toHaveText('1 match.')
+    await expect(view.getByRole('button', { name: 'Channels · 2' })).toBeVisible()
+    await expect(page).toHaveURL(/&genre=film&on=1001,1002$/)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    // Details and back keep the filters.
+    await view.locator('.item').click()
+    await expect(page.getByTestId('details')).toContainText('Winter Tales')
+    await page.goBack()
+    await expect(page).toHaveURL(/&genre=film&on=1001,1002$/)
+    await expect(status).toHaveText('1 match.')
+
+    await view.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(field(page)).toHaveValue('winter tales (s)')
+    await expect(page).not.toHaveURL(/genre|on=/)
+    await expect(view.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+  })
+}
+
+test('remembers the channels, but not the types', async ({ page }) => {
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') writes.push(`${r.method()} ${r.url()}`)
+  })
+  await page.goto('/#/search')
+  const view = page.getByTestId('search')
+  await view.getByRole('button', { name: 'Channels' }).click()
+  await view.getByRole('button', { name: '2 Aurora Two', exact: true }).click()
+  await view.getByRole('button', { name: 'News', exact: true }).click()
+  await expect(page).toHaveURL(/#\/search\?genre=news&on=1002$/)
+
+  await page.goto('/#/guide')
+  await page.reload()
+  await loaded(page)
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/#\/search\?on=1002(&ch=\d+)?$/)
+  await expect(field(page)).toBeFocused()
+  await expect(view.getByRole('button', { name: 'Channels · 1' })).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('a link does not change the remembered channels', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('searchChannels', '[1002]'))
+  await page.goto('/#/search?on=1001')
+  await page.reload()
+  const view = page.getByTestId('search')
+  await expect(view.locator('.item').first()).toContainText('Aurora One')
+  await view.getByRole('button', { name: 'Back to the guide' }).click()
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page).toHaveURL(/#\/search\?on=1002(&ch=\d+)?$/)
+})
+
+test('ignores chosen channels that are hidden or gone', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('hiddenChannels', '[1002]'))
+  await page.goto('/#/search?q=winter&on=1002,9999')
+  await page.reload()
+  const view = page.getByTestId('search')
+  await expect(view.getByRole('status')).toHaveText('No upcoming programme matches.')
+  await expect(view.getByRole('button', { name: 'Channels', exact: true })).toBeVisible()
+  await expect(view.getByRole('button', { name: 'Clear filters' })).toHaveCount(0)
+})
