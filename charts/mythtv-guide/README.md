@@ -20,6 +20,7 @@ read-only root filesystem and no service account token.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| allowedHosts | list | `[]` | Hostnames that the guide is used with, e.g. `[guide.example]`. Others are refused, apart from IP addresses, names without a dot, and the hostname in `oidc.redirectURL` |
 | backendAuth.existingSecret | string | `""` | Name of a Secret with the keys `username` and `password`: the MythTV account that the server logs in with. Needed if MythTV requires a login |
 | backendURL | string | `""` | URL of the MythTV backend, e.g. `http://mythtv:6544`. Required |
 | customExpressions | bool | `false` | With `writesEnabled`, also allow recording rules with one's own SQL expression. MythTV runs it in its database, so allow it only if you trust everyone who can use the guide |

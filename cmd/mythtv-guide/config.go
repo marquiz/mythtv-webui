@@ -29,7 +29,9 @@ type config struct {
 	nativeURL         string
 	backendTimeout    time.Duration
 	listenAddr        string
-	logLevel          slog.Level
+	// allowedHosts are the guide's hostnames, apart from the login's.
+	allowedHosts []string
+	logLevel     slog.Level
 	// login is the OpenID Connect client; nil for no login.
 	login *auth.Config
 	// options tells where the UI shows the recording options.
@@ -68,6 +70,9 @@ func configFromEnv() (config, error) {
 	}
 	if err = cfg.logLevel.UnmarshalText([]byte(env("LOG_LEVEL", "info"))); err != nil {
 		return cfg, fmt.Errorf("LOG_LEVEL must be debug, info, warn or error, not %q", os.Getenv("LOG_LEVEL"))
+	}
+	if cfg.allowedHosts, err = hostsEnv("ALLOWED_HOSTS"); err != nil {
+		return cfg, err
 	}
 	if cfg.replayShift, err = boolEnv("REPLAY_SHIFT", true); err != nil {
 		return cfg, err
@@ -128,6 +133,22 @@ func env(name, def string) string {
 		return v
 	}
 	return def
+}
+
+// hostsEnv reads a comma-separated list of hostnames.
+func hostsEnv(name string) ([]string, error) {
+	var hosts []string
+	for host := range strings.SplitSeq(os.Getenv(name), ",") {
+		host = strings.TrimSpace(host)
+		if host == "" {
+			continue
+		}
+		if strings.ContainsAny(host, ":/*") {
+			return nil, fmt.Errorf("%s: %q must be only a hostname, e.g. guide.example", name, host)
+		}
+		hosts = append(hosts, host)
+	}
+	return hosts, nil
 }
 
 func boolEnv(name string, def bool) (bool, error) {

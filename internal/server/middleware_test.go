@@ -41,7 +41,7 @@ func TestSecurityHeaders(t *testing.T) {
 	srv.Handle("/", SPAHandler(fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}))
 	for _, path := range []string{"/", "/missing.js", "/healthz", "/api/mode", "/api/unknown"} {
 		w := httptest.NewRecorder()
-		srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "http://localhost"+path, nil))
 		for name, want := range map[string]string{
 			"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; " +
 				"object-src 'none'; base-uri 'none'; frame-ancestors 'none'",

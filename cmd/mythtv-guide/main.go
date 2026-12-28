@@ -134,7 +134,8 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 		Retry:            30 * time.Second,
 		Now:              now,
 	})
-	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap, Options: cfg.options}
+	srvCfg := server.Config{Mode: cfg.mode, NativeURL: cfg.nativeURL, Data: snap, Options: cfg.options,
+		AllowedHosts: cfg.allowedHosts}
 	if writer != nil {
 		srvCfg.Scheduler = guide.NewScheduler(writer, snap, time.Second, cfg.customExpressions)
 	}
@@ -144,6 +145,7 @@ func newApp(cfg config) (*server.Server, *guide.Snapshot, error) {
 			return nil, nil, fmt.Errorf("OIDC_REDIRECT_URL: %w", err)
 		}
 		srvCfg.Login = login.Handler
+		srvCfg.AllowedHosts = append(srvCfg.AllowedHosts, login.Hostname())
 	}
 	srv := server.New(srvCfg)
 	srv.Handle("/", server.SPAHandler(web.SPA()))

@@ -75,7 +75,7 @@ func TestRecordingOptionsConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/mode", nil))
+	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "http://localhost/api/mode", nil))
 	if want := `"options":{"main":["group","endLate"],"more":[]}`; !strings.Contains(w.Body.String(), want) {
 		t.Errorf("got %s, want %s in it", w.Body, want)
 	}
@@ -121,6 +121,32 @@ func TestFixtureSetsLoad(t *testing.T) {
 	}
 	if len(want) != 0 || !types[mythtv.RecTypeWeekly] || !types[mythtv.RecTypeAll] {
 		t.Errorf("synthetic upcoming list lacks statuses %v or rule types (has %v)", want, types)
+	}
+}
+
+func TestAllowedHosts(t *testing.T) {
+	t.Setenv("ALLOWED_HOSTS", "guide.example, tv.example")
+	cfg, err := configFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, _, err := newApp(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for host, want := range map[string]int{"guide.example": 200, "tv.example": 200, "evil.example": 403} {
+		w := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "http://"+host+"/api/mode", nil))
+		if w.Code != want {
+			t.Errorf("%s: got %d, want %d", host, w.Code, want)
+		}
+	}
+
+	for _, value := range []string{"https://guide.example", "guide.example:8080", "*.example"} {
+		t.Setenv("ALLOWED_HOSTS", value)
+		if _, err := configFromEnv(); err == nil || !strings.Contains(err.Error(), "ALLOWED_HOSTS") {
+			t.Errorf("%s: got error %v, want one naming ALLOWED_HOSTS", value, err)
+		}
 	}
 }
 
@@ -194,7 +220,7 @@ func TestLoginToBackend(t *testing.T) {
 		var w *httptest.ResponseRecorder
 		for range 100 {
 			w = httptest.NewRecorder()
-			srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/upcoming", nil))
+			srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "http://localhost/api/upcoming", nil))
 			if w.Code == want {
 				break
 			}
@@ -286,7 +312,7 @@ func TestLoginRequired(t *testing.T) {
 		{"GET", "/healthz", 200},
 	} {
 		w := httptest.NewRecorder()
-		srv.Handler().ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		srv.Handler().ServeHTTP(w, httptest.NewRequest(tc.method, "https://guide.example"+tc.path, nil))
 		if w.Code != tc.want {
 			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, w.Code, tc.want)
 		}
@@ -309,7 +335,7 @@ func TestLoginPageHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/auth/callback", nil))
+	srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "https://guide.example/auth/callback", nil))
 	if w.Code != 400 || !strings.Contains(w.Body.String(), "Login failed") {
 		t.Fatalf("got %d %s", w.Code, w.Body)
 	}

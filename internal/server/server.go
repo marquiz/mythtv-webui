@@ -54,6 +54,9 @@ type Config struct {
 	Scheduler Scheduler
 	// Options tells the UI where to show the recording options.
 	Options guide.OptionLayout
+	// AllowedHosts are the guide's hostnames. IP addresses and names without a
+	// dot are always allowed.
+	AllowedHosts []string
 	// Login, if set, wraps the server to require a login.
 	Login func(http.Handler) http.Handler
 }
@@ -90,14 +93,14 @@ func (s *Server) Handle(pattern string, h http.Handler) {
 	s.mux.Handle(pattern, h)
 }
 
-// Handler returns the root handler with security headers, gzip and request
-// logging.
+// Handler returns the root handler with the hostname check, security headers,
+// gzip and request logging.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.mux
 	if s.cfg.Login != nil {
 		h = s.cfg.Login(h)
 	}
-	return logRequests(secureHeaders(gzipResponses(h)))
+	return logRequests(secureHeaders(gzipResponses(checkHost(s.cfg.AllowedHosts, h))))
 }
 
 // route registers h for method and path, and a JSON 405 for other methods.

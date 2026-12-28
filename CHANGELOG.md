@@ -2,6 +2,10 @@
 
 ## v0.5.0
 
+- The guide refuses requests for hostnames that it does not know, so that a
+  website cannot use it through a visitor's browser (DNS rebinding). If you use
+  the guide with a name that has a dot, such as `guide.example`, and without a
+  login, set `ALLOWED_HOSTS` (`allowedHosts` in the chart) before the upgrade.
 - Safer on the internet: security headers with a content policy, HSTS when the
   login is over HTTPS, and limits for slow and idle connections.
 - Limit how often a login can be started.

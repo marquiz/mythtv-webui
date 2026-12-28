@@ -89,6 +89,8 @@ type Config struct {
 type Auth struct {
 	cfg      Config
 	sessions *scs.SessionManager
+	// hostname is the guide's, from the redirect URL.
+	hostname string
 	// https tells that the guide is served over HTTPS.
 	https bool
 	// client makes the calls to the provider.
@@ -120,10 +122,16 @@ func New(cfg Config) (*Auth, error) {
 	return &Auth{
 		cfg:      cfg,
 		sessions: sessions,
+		hostname: u.Hostname(),
 		https:    https,
 		client:   &http.Client{Timeout: providerTimeout},
 		logins:   limiter{burst: loginBurst, interval: loginInterval},
 	}, nil
+}
+
+// Hostname returns the guide's hostname. The login works only with it.
+func (a *Auth) Hostname() string {
+	return a.hostname
 }
 
 // Handler adds the login to next, and requires it for everything under

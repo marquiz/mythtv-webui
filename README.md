@@ -31,6 +31,7 @@ The server reads its configuration from the environment:
 | `BACKEND_USERNAME`, `BACKEND_PASSWORD` | | MythTV account that the server logs in with. See [MythTV's login](#mythtvs-login) |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URL` | | Require a login. Set all of them or none. See [Login](#login) |
 | `REQUIRE_LOGIN` | `false` | Refuse to start if no login is configured |
+| `ALLOWED_HOSTS` | | Hostnames that the guide is used with, separated by commas, e.g. `guide.example`. Requests for other names are refused, so that a website cannot reach the guide through a visitor's browser (DNS rebinding). IP addresses, names without a dot, and the hostname in `OIDC_REDIRECT_URL` are always allowed |
 | `MODE` | `live` | `live`, or `replay` to serve saved fixtures |
 | `FIXTURES_DIR` | `fixtures` | Fixtures for replay mode |
 | `REPLAY_SHIFT` | `true` | Shift replayed days so the first saved day is today |

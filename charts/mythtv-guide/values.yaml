@@ -34,6 +34,11 @@ oidc:
 # from the internet
 requireLogin: false
 
+# -- Hostnames that the guide is used with, e.g. `[guide.example]`. Others are
+# refused, apart from IP addresses, names without a dot, and the hostname in
+# `oidc.redirectURL`
+allowedHosts: []
+
 # -- Public URL of MythTV's own web app
 nativeUIURL: ""
 

@@ -60,6 +60,10 @@ spec:
             {{- end }}
             - name: REQUIRE_LOGIN
               value: {{ .Values.requireLogin | quote }}
+            {{- with .Values.allowedHosts }}
+            - name: ALLOWED_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
             {{- with .Values.nativeUIURL }}
             - name: NATIVE_UI_URL
               value: {{ . | quote }}
