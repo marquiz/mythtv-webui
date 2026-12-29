@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.6.1
+
+- Improve translations
+
 ## v0.6.0
 
 - Filter the search by type and channel, also without a text: "Film & drama"

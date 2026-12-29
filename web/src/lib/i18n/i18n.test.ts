@@ -75,10 +75,10 @@ describe('sentences', () => {
   it('tells what a series matches in Finnish', () => {
     const { seriesMatch } = fi.details
     expect(seriesMatch(series({}))).toBe(
-      'Tallennetaan nimen perusteella kaikki ohjelman ”Granite Bay” esitykset millä tahansa kanavalla.',
+      'Tallennetaan nimen perusteella kaikki ohjelman ”Granite Bay” lähetykset millä tahansa kanavalla.',
     )
     expect(seriesMatch(series({ oneShowing: true, thisEpisode: true, thisChannel: true, thisWeekday: true }))).toBe(
-      'Tallennetaan nimen perusteella yksi ohjelman ”Granite Bay” tämän jakson esitys kanavalla Aurora One perjantaisin klo 21.00.',
+      'Tallennetaan nimen perusteella yksi ohjelman ”Granite Bay” tämän jakson lähetys kanavalla Aurora One perjantaisin klo 21.00.',
     )
   })
 

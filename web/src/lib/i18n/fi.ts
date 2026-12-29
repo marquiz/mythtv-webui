@@ -164,19 +164,19 @@ export const fi: Messages = {
     repeat: 'Uusinta',
     failed: (error) => `Tietoja ei voitu ladata: ${error}`,
     confirmStop: (title, upcoming) => {
-      const question = `Lopetetaanko ohjelman ”${title}” kaikkien esitysten tallennus?`
+      const question = `Lopetetaanko ohjelman ”${title}” kaikkien lähetysten tallennus?`
       if (upcoming === 0) return `${question} Sillä ei ole tulevia tallennuksia.`
       if (upcoming === 1) return `${question} 1 tuleva tallennus peruuntuu.`
       return `${question} ${upcoming} tulevaa tallennusta peruuntuu.`
     },
     expression: 'Säännön lauseke on',
     keep: 'Älä lopeta',
-    recordShowing: 'Tallenna tämä esitys',
+    recordShowing: 'Tallenna tämä lähetys',
     recordSeries: 'Tallenna sarja',
-    skip: 'Älä tallenna tätä esitystä',
+    skip: 'Älä tallenna tätä lähetystä',
     cancelRecording: 'Peru tallennus',
     stopSeries: 'Lopeta sarjan tallennus',
-    undoSkip: 'Tallenna sittenkin tämä esitys',
+    undoSkip: 'Tallenna sittenkin tämä lähetys',
     removeRule: 'Poista sääntö',
     openInMythTV: 'Avaa sääntö MythTV:ssä',
     showInGuide: 'Näytä oppaassa',
@@ -184,7 +184,7 @@ export const fi: Messages = {
     seriesMatch: ({ title, values, channel, weekday, time }) => {
       let text = values.oneShowing ? `yksi ohjelman ”${title}”` : `kaikki ohjelman ”${title}”`
       if (values.thisEpisode) text += ' tämän jakson'
-      text += values.oneShowing ? ' esitys' : ' esitykset'
+      text += values.oneShowing ? ' lähetys' : ' lähetykset'
       text += values.thisChannel ? ` kanavalla ${channel}` : ' millä tahansa kanavalla'
       if (values.thisWeekday) text += ` ${onWeekdays[weekday]} klo ${time}`
       else if (values.thisTime) text += ` klo ${time}`
@@ -203,7 +203,7 @@ export const fi: Messages = {
     thisTime: (time) => `Vain klo ${time}, minä päivänä tahansa`,
     thisWeekday: (weekday, time) => `Vain ${onWeekdays[weekday]} klo ${time}`,
     thisEpisode: 'Vain tämä jakso',
-    oneShowing: 'Tallenna vain yksi esitys',
+    oneShowing: 'Tallenna vain yksi lähetys',
     repeats: 'Uusinnan tunniste (ohita uusinnat)',
     keepAtMost: 'Säilytä enintään',
     keepAll: 'Kaikki',
